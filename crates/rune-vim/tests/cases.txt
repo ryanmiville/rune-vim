@@ -599,3 +599,13 @@ a\n|foo\nbar\nc	2d$
 a\n|foo(\nbar)\nc	d%
 a\n|foo\nbar\n\nc	d}
 a\nfo|o\nbar\nc	dw
+
+# Repeating Visual changes
+|one\ntwo\nthree\nfour	Vj>j.
+|one\ntwo\nthree\nfour	Vjdj.
+|one\ntwo\nthree\nfour	Vd.
+|hello world	vlldw.
+|hello world	vllU.
+|hello world	vllrxw.
+|hello world	vlcab<Esc>w.
+|one two\nthree four	vjdj.

@@ -138,17 +138,18 @@ fn show(s: &State) -> String {
 #[test]
 fn matches_neovim() {
     let cases = cases();
-    let mut nvim = Nvim::start();
+    let have_nvim = Nvim::start().is_some();
     let gold = golden();
     let mut answers = Vec::new();
     let mut failures = String::new();
     let mut failed = 0;
     for case in &cases {
         if std::env::var_os("TRACE").is_some() { eprintln!("case {:?}", case.source); }
-        let want = match &mut nvim {
-            Some(n) => {
+        // A fresh Neovim per case: registers, `.` and the last Visual area are global to it.
+        let want = match have_nvim.then(|| Nvim::start().unwrap()) {
+            Some(mut n) => {
                 n.load(&case.text, case.cursor);
-                n.input(&case.keys);
+                assert!(n.input(&case.keys), "nvim waits for more keys after {:?}", case.source);
                 n.state()
             }
             None => match gold.get(&case.source) {
@@ -167,7 +168,7 @@ fn matches_neovim() {
             );
         }
     }
-    if nvim.is_some() && std::env::var_os("UPDATE_GOLDEN").is_some() {
+    if have_nvim && std::env::var_os("UPDATE_GOLDEN").is_some() {
         let mut out = String::new();
         for (src, s) in &answers {
             let _ = writeln!(out, "{src}\n{}", encode(s));

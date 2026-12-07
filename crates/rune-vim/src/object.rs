@@ -14,7 +14,7 @@ pub fn select(s: &str, cur: usize, obj: Object, inner: bool, count: usize) -> Op
     let n = count.max(1);
     match obj {
         Object::Word { big } => word(s, cur, big, inner, n),
-        Object::Quote(q) => quote(s, cur, q, inner),
+        Object::Quote(q) => quote(s, cur, q, inner, n),
         Object::Pair(open, close) => pair(s, cur, open, close, inner, n),
         Object::Paragraph => paragraph(s, cur, inner, n),
     }
@@ -50,8 +50,9 @@ fn word(s: &str, cur: usize, big: bool, inner: bool, n: usize) -> Option<Selecte
     let mut range = first.clone();
     if inner {
         for _ in 1..n {
+            // A count past the line's end fails.
             if range.end >= le {
-                break;
+                return None;
             }
             range.end = run(s, range.end, big).end;
         }
@@ -74,7 +75,7 @@ fn word(s: &str, cur: usize, big: bool, inner: bool, n: usize) -> Option<Selecte
         }
         if i + 1 < n {
             if range.end >= le {
-                break;
+                return None;
             }
             range.end = run(s, range.end, big).end;
             if on_blank {
@@ -85,7 +86,7 @@ fn word(s: &str, cur: usize, big: bool, inner: bool, n: usize) -> Option<Selecte
     Some(Selected { range, linewise: false })
 }
 
-fn quote(s: &str, cur: usize, q: char, inner: bool) -> Option<Selected> {
+fn quote(s: &str, cur: usize, q: char, inner: bool, n: usize) -> Option<Selected> {
     let (ls, le) = (line_start(s, cur), line_end(s, cur));
     // Unescaped quote positions on the line.
     let mut quotes = Vec::new();
@@ -116,7 +117,10 @@ fn quote(s: &str, cur: usize, q: char, inner: bool) -> Option<Selected> {
             (*after.next()?, *after.next()?)
         }
     };
-    let range = if inner {
+    let range = if inner && n > 1 {
+        // `2i"`: the quotes too, but not the blanks around them.
+        open..close + q.len_utf8()
+    } else if inner {
         open + q.len_utf8()..close
     } else {
         let mut r = open..close + q.len_utf8();
@@ -165,9 +169,9 @@ fn enclosing(s: &str, p: usize, open: char, close: char) -> Option<(usize, usize
 }
 
 fn pair(s: &str, cur: usize, open: char, close: char, inner: bool, n: usize) -> Option<Selected> {
-    // Not inside a pair: the next one on the line.
+    // Not inside a pair: the next one after the cursor.
     let found = enclosing(s, cur, open, close).or_else(|| {
-        let at = cur + s[cur..line_end(s, cur)].find(open)?;
+        let at = cur + s[cur..].find(open)?;
         enclosing(s, at, open, close)
     });
     let (mut a, mut b) = found?;
@@ -215,7 +219,13 @@ fn paragraph(s: &str, cur: usize, inner: bool, n: usize) -> Option<Selected> {
             end += 1;
         }
         runs -= 1;
-        if runs == 0 || end == last {
+        if runs == 0 {
+            break;
+        }
+        if end == last {
+            if inner || runs > 1 {
+                return None;
+            }
             break;
         }
         end += 1;
@@ -223,7 +233,10 @@ fn paragraph(s: &str, cur: usize, inner: bool, n: usize) -> Option<Selected> {
     }
     if runs > 0 && !inner {
         // No blank lines after the paragraph: take those before it.
-        if runs == 1 && !kind {
+        if runs == 1 && kind {
+            // Blank lines with no paragraph after them.
+            return None;
+        } else if runs == 1 && !kind {
             while first > 0 && blank(first - 1) {
                 first -= 1;
             }

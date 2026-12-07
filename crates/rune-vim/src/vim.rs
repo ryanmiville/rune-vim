@@ -62,8 +62,13 @@ pub trait Clipboard {
 #[derive(Clone, Debug)]
 struct Snapshot {
     text: String,
-    /// The cursor when the text first changed, which is where undo returns to.
+    /// The cursor when the text first changed, which is where undo returns to. Set by any
+    /// edit, even one that leaves the text as it was (`~` on a space), which Vim still
+    /// records as a step.
     cursor: Option<usize>,
+    /// The first line any edit touched, which the text alone can't show (`J` onto an empty
+    /// line leaves the first line as it was).
+    top: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -329,13 +334,13 @@ impl Vim {
 
     pub(crate) fn begin_change(&mut self) {
         if self.change.is_none() {
-            self.change = Some(Snapshot { text: self.text.clone(), cursor: None });
+            self.change = Some(Snapshot { text: self.text.clone(), cursor: None, top: None });
         }
     }
 
     pub(crate) fn end_change(&mut self) {
         if let Some(before) = self.change.take()
-            && before.text != self.text
+            && (before.text != self.text || before.cursor.is_some())
         {
             self.undo.push(UndoStep { before, after: self.text.clone() });
             if self.undo.len() > UNDO_LEVELS {
@@ -346,10 +351,12 @@ impl Vim {
     }
 
     pub(crate) fn replace(&mut self, range: Range<usize>, with: &str) {
-        if let Some(c) = &mut self.change
-            && c.cursor.is_none()
-        {
-            c.cursor = Some(self.cursor);
+        if let Some(c) = &mut self.change {
+            if c.cursor.is_none() {
+                c.cursor = Some(self.cursor);
+            }
+            let line = line_of(&self.text, range.start);
+            c.top = Some(c.top.map_or(line, |t| t.min(line)));
         }
         self.text.replace_range(range, with);
     }
@@ -446,7 +453,7 @@ impl Vim {
             Op { op, .. } => *op != Operator::Yank,
             Insert(_) | Replace | DeleteChar { .. } | Substitute | SubstituteLine | DeleteToEnd
             | ChangeToEnd | Put { .. } | Join { .. } | ReplaceChar(_) | ToggleCaseChar
-            | Increment { .. } => true,
+            | Increment { .. } | VisualAgain { .. } => true,
             _ => false,
         }
     }
@@ -510,6 +517,11 @@ impl Vim {
                 let line = line_of(&self.text, self.cursor);
                 let lines = n.max(2) - 1;
                 if line + 1 >= line_count(&self.text) {
+                    // `3J` on the last line joins nothing but still goes to column 0.
+                    if n > 2 {
+                        self.cursor = line_start(&self.text, self.cursor);
+                        self.set_want();
+                    }
                     return;
                 }
                 self.join(line, lines, spaces);
@@ -555,6 +567,36 @@ impl Vim {
                 }
             }
             Increment { by } => self.increment(by * n as i64),
+            VisualAgain { action, line, lines, cols } => {
+                // Select an area the size of the last one, from the cursor, and act on it.
+                self.anchor = self.cursor;
+                let first = line_of(&self.text, self.cursor);
+                let last = (first + lines - 1).min(line_count(&self.text) - 1);
+                if line {
+                    self.mode = Mode::VisualLine;
+                    self.cursor = line_range(&self.text, last).start;
+                } else {
+                    self.mode = Mode::Visual;
+                    if lines == 1 {
+                        let end = line_end(&self.text, self.cursor);
+                        let mut p = self.cursor;
+                        for _ in 1..cols {
+                            if next_char(&self.text, p) >= end {
+                                break;
+                            }
+                            p = next_char(&self.text, p);
+                        }
+                        self.cursor = p;
+                    } else {
+                        let r = line_range(&self.text, last);
+                        self.cursor = (r.start + cols).min(r.end);
+                        while !self.text.is_char_boundary(self.cursor) {
+                            self.cursor -= 1;
+                        }
+                    }
+                }
+                self.visual(reg, cmd.count, action);
+            }
         }
     }
 
@@ -571,7 +613,8 @@ impl Vim {
         }
         let mut l = motion::motion(&self.text, self.cursor, m, count, &self.ctx(for_op))?;
         // `gg`, `G`, `<CR>`-style motions and the `startofline` rule.
-        if matches!(m, Motion::GotoLine | Motion::FirstLine) && !self.options.startofline && !for_op {
+        let percent = m == Motion::MatchPair && count.is_some();
+        if (matches!(m, Motion::GotoLine | Motion::FirstLine) || percent) && !self.options.startofline {
             l.pos = self.line_landing(line_of(&self.text, l.pos));
         }
         if matches!(m, Motion::GotoLine | Motion::FirstLine | Motion::NextLineStart | Motion::PrevLineStart | Motion::CurrentLine) {
@@ -640,7 +683,11 @@ impl Vim {
                 if line + n - 1 > last && matches!(op, Operator::Delete | Operator::Yank | Operator::Change) && false {
                     return None;
                 }
-                Some((cur..line_range(&self.text, end_line).end, true, None))
+                // Like `_`: the range runs from the cursor (or, for all but `yy`, the first
+                // non-blank of the last line, when that comes first).
+                let landing = first_non_blank(&self.text, line_range(&self.text, end_line).start);
+                let start = if op == Operator::Yank { cur } else { cur.min(landing) };
+                Some((start..line_range(&self.text, end_line).end, true, None))
             }
             Target::Object { obj, inner } => {
                 let sel = crate::object::select(&self.text, cur, obj, inner, n)?;
@@ -659,8 +706,16 @@ impl Vim {
                     return Some((cur..end.max(next_char(&self.text, cur).min(line_end(&self.text, cur))), false, Some(m)));
                 }
                 let l = self.motion(m, count, true)?;
+                // Motions that set the column outright (`|`, `$`) do so before the operator.
+                if matches!(m, Motion::Column | Motion::LineEnd) {
+                    self.apply_want(&l);
+                }
                 if l.kind == Kind::Linewise || matches!(m, Motion::Up | Motion::Down) {
-                    let (a, b) = (cur.min(l.pos), cur.max(l.pos));
+                    let (mut a, b) = (cur.min(l.pos), cur.max(l.pos));
+                    // On the cursor's own line (`y_`), the cursor is where the range starts.
+                    if op == Operator::Yank && line_of(&self.text, l.pos) == line_of(&self.text, cur) {
+                        a = cur;
+                    }
                     // `yk` moves the cursor up with it.
                     return Some((a..b, true, Some(m)));
                 }
@@ -669,9 +724,6 @@ impl Vim {
                     b = next_char(&self.text, b);
                 } else if l.kind == Kind::Inclusive && b == line_end(&self.text, b) && b > a {
                     // An inclusive motion onto the line end (`v$`) takes the line break too.
-                }
-                if l.kind == Kind::Exclusive && a == b {
-                    return None;
                 }
                 if l.kind == Kind::Exclusive && b > a && line_start(&self.text, b) == b && line_of(&self.text, a) < line_of(&self.text, b) {
                     // Exclusive and ending in column 0: back to the previous line's end, or
@@ -695,10 +747,9 @@ impl Vim {
             return;
         };
         // Vi's quirk: `d` over a charwise multi-line range that starts in the indent and leaves
-        // only blanks after it deletes whole lines. (Neovim doesn't do this for `%`.)
+        // only blanks after it deletes whole lines.
         if op == Operator::Delete
             && !linewise
-            && m != Some(Motion::MatchPair)
             && line_of(&self.text, range.start) != line_of(&self.text, range.end)
         {
             let ls = line_start(&self.text, range.start);
@@ -706,6 +757,9 @@ impl Vim {
             if self.text[ls..range.start].chars().all(is_blank) && self.text[range.end..le].chars().all(is_blank) {
                 linewise = true;
             }
+        }
+        if !linewise && op == Operator::Delete && range.is_empty() && line_start(&self.text, range.start) == line_end(&self.text, range.start) {
+            return;
         }
         let start_cursor = self.cursor;
         self.apply(op, range, linewise, reg, 1, false);
@@ -736,8 +790,14 @@ impl Vim {
     fn apply(&mut self, op: Operator, range: Range<usize>, linewise: bool, reg: Option<char>, shifts: usize, visual: bool) {
         let (la, lb) = (line_of(&self.text, range.start), line_of(&self.text, range.end));
         let lines = line_range(&self.text, la).start..line_range(&self.text, lb).end;
-        let col = self.cursor - line_start(&self.text, self.cursor);
+        let _ = self.cursor - line_start(&self.text, self.cursor);
         self.cursor = range.start;
+        if op != Operator::Yank
+            && let Some(c) = &mut self.change
+            && c.cursor.is_none()
+        {
+            c.cursor = Some(self.cursor);
+        }
         match op {
             Operator::Yank => {
                 let text = if linewise { self.text[lines].to_owned() } else { self.text[range.clone()].to_owned() };
@@ -756,8 +816,8 @@ impl Vim {
                     let del = self.lines_with_break(la, lb);
                     self.replace(del, "");
                     let line = la.min(line_count(&self.text) - 1);
-                    self.cursor = if self.options.startofline || visual { self.first_non_blank_of(line) } else { self.line_landing(line) };
-                    if visual || self.options.startofline {
+                    self.cursor = if self.options.startofline { self.first_non_blank_of(line) } else { self.line_landing(line) };
+                    if self.options.startofline {
                         self.set_want();
                     }
                 } else {
@@ -797,13 +857,8 @@ impl Vim {
                     self.cursor = self.first_non_blank_of(la);
                     self.set_want();
                 } else {
-                    // The cursor keeps its byte column on the first line.
-                    let r = line_range(&self.text, la);
-                    let c = if visual { range.start - line_start(&self.text, range.start) } else { col };
-                    self.cursor = clamp_normal(&self.text, (r.start + c).min(r.end));
-                    while !self.text.is_char_boundary(self.cursor) {
-                        self.cursor -= 1;
-                    }
+                    // Without `startofline` the cursor keeps its column on the first line.
+                    self.cursor = self.line_landing(la);
                 }
             }
             Operator::ToggleCase | Operator::Lower | Operator::Upper => {
@@ -815,11 +870,9 @@ impl Vim {
                     _ => toggle(old),
                 };
                 self.replace(r.clone(), &new);
-                self.cursor = if linewise && !visual { self.cursor.min(self.text.len()) } else { r.start };
-                if linewise && visual {
-                    self.cursor = r.start;
-                }
+                self.cursor = r.start;
                 self.clamp();
+                self.set_want();
             }
         }
     }
@@ -881,7 +934,7 @@ impl Vim {
             } else {
                 prev_char(&self.text, at + text.len()).max(at)
             };
-            if !after {
+            if !after || self.cursor >= line_end(&self.text, self.cursor) {
                 self.clamp();
             }
         }
@@ -1019,7 +1072,7 @@ impl Vim {
         // The first changed line, and how many lines of the restored text changed.
         let a: Vec<&str> = from.split('\n').collect();
         let b: Vec<&str> = self.text.split('\n').collect();
-        let top = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+        let top = a.iter().zip(&b).take_while(|(x, y)| x == y).count().min(step.before.top.unwrap_or(usize::MAX));
         let tail = a.iter().rev().zip(b.iter().rev()).take_while(|(x, y)| x == y).count().min(a.len().min(b.len()) - top);
         let newsize = b.len() - top - tail;
         let saved = step.before.cursor.unwrap_or(0).min(step.before.text.len());
@@ -1028,7 +1081,10 @@ impl Vim {
         let last = line_count(&self.text) - 1;
         let mut line = top.min(last);
         let fits = saved_line + 1 >= top && saved_line <= top + newsize;
-        if fits && undo {
+        if from == self.text {
+            // A step that changed nothing (`~` on a space): back to where it was made.
+            line = saved_line.min(last);
+        } else if fits && undo {
             line = saved_line.min(last);
         } else if saved_line + 1 == line && line > 0 {
             line -= 1;
@@ -1217,9 +1273,16 @@ impl Vim {
         let indent = if self.options.autoindent { indent_of(&self.text, self.cursor).to_owned() } else { String::new() };
         let indent = indent[..indent.len().min(self.cursor - line_start(&self.text, self.cursor))].to_owned();
         self.drop_auto_indent();
-        // Blanks before the cursor on a line that's left blank go too.
+        // With autoindent, the blanks the cursor was before don't move to the new line.
+        let mut after = self.cursor;
+        if self.options.autoindent && self.mode == Mode::Insert {
+            let le = line_end(&self.text, self.cursor);
+            while after < le && is_blank(char_at(&self.text, after).unwrap()) {
+                after += 1;
+            }
+        }
         let ins = format!("\n{indent}");
-        self.replace(self.cursor..self.cursor, &ins);
+        self.replace(self.cursor..after, &ins);
         self.cursor += ins.len();
         if self.mode == Mode::Replace
             && let Some(s) = &mut self.insert
@@ -1333,6 +1396,31 @@ impl Vim {
         use parse::VisualAction as V;
         let n = count.unwrap_or(1).max(1);
         let linewise = self.mode == Mode::VisualLine;
+        let changes = matches!(
+            action,
+            V::Op(_) | V::DeleteLines | V::ChangeLines | V::Put { .. } | V::Join { .. } | V::ReplaceChar(_) | V::Increment { .. }
+        ) && action != V::Op(Operator::Yank);
+        if changes && !self.replaying {
+            let r = self.visual_range();
+            let (la, lb) = (line_of(&self.text, r.start), line_of(&self.text, r.end));
+            let cols = if la == lb {
+                self.text[r.clone()].chars().count()
+            } else {
+                self.anchor.max(self.cursor) - line_start(&self.text, self.anchor.max(self.cursor))
+            };
+            let again = Action::VisualAgain { action, line: linewise, lines: lb - la + 1, cols };
+            self.recording = Some(Repeat { cmd: Command { register: reg, count, action: again }, typed: Vec::new() });
+        }
+        self.visual_inner(reg, count, action, n, linewise);
+        if !self.mode.is_typing()
+            && let Some(r) = self.recording.take()
+        {
+            self.last_change = Some(r);
+        }
+    }
+
+    fn visual_inner(&mut self, reg: Option<char>, count: Option<usize>, action: parse::VisualAction, n: usize, linewise: bool) {
+        use parse::VisualAction as V;
         match action {
             V::Move(m) => {
                 if let Some(l) = self.motion(m, count, false) {
@@ -1408,7 +1496,16 @@ impl Vim {
             }
             V::Put { keep } => {
                 let range = self.visual_range();
-                let r = self.read_register(reg).unwrap_or_default();
+                let Some(r) = self.read_register(reg) else {
+                    // Nothing to put: the selection just goes.
+                    self.leave_visual();
+                    self.begin_change();
+                    // `p` still keeps what it replaced; `P` doesn't.
+                    let to = if keep { Some('_') } else { reg };
+                    self.apply(Operator::Delete, range, linewise, to, 1, true);
+                    self.end_change();
+                    return;
+                };
                 self.leave_visual();
                 self.cursor = range.start;
                 self.begin_change();

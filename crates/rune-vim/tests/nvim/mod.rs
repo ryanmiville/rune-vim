@@ -1,16 +1,22 @@
 //! A small synchronous client for Neovim's msgpack-RPC API over `nvim --embed`.
 
 use std::io::{BufReader, BufWriter, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
 use rmpv::Value;
 
 pub struct Nvim {
     child: Child,
     stdin: BufWriter<ChildStdin>,
-    stdout: BufReader<ChildStdout>,
+    /// Responses as (id, error, result), read on their own thread so a request can time out.
+    responses: Receiver<(u64, Value, Value)>,
     next_id: u64,
 }
+
+/// How long a request may wait: past it, Neovim is waiting for more keys.
+const TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The state both sides are compared on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,33 +36,48 @@ impl Nvim {
     pub fn start() -> Option<Nvim> {
         let bin = std::env::var("RUNE_VIM_NVIM").unwrap_or_else(|_| "nvim".into());
         let mut child = Command::new(bin)
-            .args(["--embed", "--headless", "--clean", "-n", "-i", "NONE"])
+            .args(["--embed", "--headless", "--clean", "-n", "-i", "NONE", "--cmd", "let g:loaded_matchit = 1"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .ok()?;
         let stdin = BufWriter::new(child.stdin.take()?);
-        let stdout = BufReader::new(child.stdout.take()?);
-        let mut nvim = Nvim { child, stdin, stdout, next_id: 1 };
+        let mut stdout = BufReader::new(child.stdout.take()?);
+        let (tx, responses) = channel();
+        std::thread::spawn(move || {
+            while let Ok(Value::Array(a)) = rmpv::decode::read_value(&mut stdout) {
+                if a.first().and_then(Value::as_u64) == Some(1)
+                    && let Some(id) = a.get(1).and_then(Value::as_u64)
+                    && tx.send((id, a[2].clone(), a[3].clone())).is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let mut nvim = Nvim { child, stdin, responses, next_id: 1 };
         nvim.command("set tabstop=4 shiftwidth=4 expandtab autoindent nostartofline");
         Some(nvim)
     }
 
     pub fn request(&mut self, method: &str, args: Vec<Value>) -> Value {
+        self.try_request(method, args).unwrap_or_else(|| panic!("nvim {method}: no answer"))
+    }
+
+    /// None when Neovim doesn't answer in time (it's waiting for the rest of a command).
+    pub fn try_request(&mut self, method: &str, args: Vec<Value>) -> Option<Value> {
         let id = self.next_id;
         self.next_id += 1;
         let msg = Value::Array(vec![0.into(), id.into(), method.into(), Value::Array(args)]);
         rmpv::encode::write_value(&mut self.stdin, &msg).unwrap();
         self.stdin.flush().unwrap();
         loop {
-            let v = rmpv::decode::read_value(&mut self.stdout).expect("nvim closed its output");
-            let Value::Array(a) = v else { continue };
-            if a.first().and_then(Value::as_u64) == Some(1) && a.get(1).and_then(Value::as_u64) == Some(id) {
-                if !a[2].is_nil() {
-                    panic!("nvim {method}: {}", a[2]);
+            let (rid, err, result) = self.responses.recv_timeout(TIMEOUT).ok()?;
+            if rid == id {
+                if !err.is_nil() {
+                    panic!("nvim {method}: {err}");
                 }
-                return a[3].clone();
+                return Some(result);
             }
         }
     }
@@ -73,7 +94,7 @@ impl Nvim {
     /// empty registers.
     pub fn load(&mut self, text: &str, cursor: usize) {
         // Back to Normal mode, whatever the last case left.
-        self.input("<C-\\><C-n>");
+        self.request("nvim_input", vec!["<C-\\><C-n>".into()]);
         self.command("enew!");
         self.command("set undolevels=-1");
         let lines: Vec<Value> = text.split('\n').map(Value::from).collect();
@@ -82,15 +103,36 @@ impl Nvim {
         let line = text[..cursor].matches('\n').count();
         let col = cursor - text[..cursor].rfind('\n').map_or(0, |i| i + 1);
         self.request("nvim_win_set_cursor", vec![0.into(), Value::Array(vec![(line as i64 + 1).into(), (col as i64).into()])]);
-        for r in ["\"", "0", "1", "2", "-", "a", "b"] {
-            self.call("setreg", vec![r.into(), "".into()]);
-        }
     }
 
-    pub fn input(&mut self, keys: &str) {
-        self.request("nvim_input", vec![keys.into()]);
-        // A request waits for typed input to be handled first.
-        self.request("nvim_eval", vec!["1".into()]);
+    /// Types `keys` one at a time, as a person would: Neovim drops typed-ahead keys after an
+    /// error, which would make a sequence typed at once behave differently. False when Neovim
+    /// is left waiting for more of a command.
+    pub fn input(&mut self, keys: &str) -> bool {
+        // Neovim answers no request while a command is half typed, so send whole commands,
+        // split where the engine's own parser finishes one.
+        let mut groups = Vec::new();
+        let mut probe = rune_vim::Vim::new("");
+        let mut group = Vec::new();
+        for key in rune_vim::Key::parse(keys) {
+            probe.feed(key);
+            group.push(key);
+            if probe.pending().is_empty() {
+                groups.push(rune_vim::notation(&group));
+                group.clear();
+            }
+        }
+        if !group.is_empty() {
+            groups.push(rune_vim::notation(&group));
+        }
+        for g in groups {
+            self.request("nvim_input", vec![g.into()]);
+            // A request waits for typed input to be handled first.
+            if self.try_request("nvim_eval", vec!["1".into()]).is_none() {
+                return false;
+            }
+        }
+        true
     }
 
     pub fn state(&mut self) -> State {

@@ -75,7 +75,7 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
         BackWrap | SpaceWrap => {
             let mut p = cur;
             for _ in 0..n {
-                let q = if m == BackWrap { back_wrap(s, p) } else { space_wrap(s, p, cx.for_op) };
+                let q = if m == BackWrap { back_wrap(s, p, cx.for_op) } else { space_wrap(s, p, cx.for_op) };
                 match q {
                     Some(q) => p = q,
                     None if p == cur => return None,
@@ -129,7 +129,8 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             let mut p = cur;
             let ok = end_word(s, &mut p, n, big, false, false);
             let p = clamp_normal(s, p);
-            if !ok && p == cur {
+            // At the buffer's end `e` fails, but an operator still takes the cursor's char.
+            if !ok && p == cur && !cx.for_op {
                 return None;
             }
             incl(p)
@@ -148,10 +149,11 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
         }
         LineEnd => {
             let line = line_of(s, cur);
-            let target = line + n - 1;
-            if target >= line_count(s) {
+            let last = line_count(s) - 1;
+            if n > 1 && line == last {
                 return None;
             }
+            let target = (line + n - 1).min(last);
             let r = line_range(s, target);
             let pos = if cx.for_op || r.is_empty() { r.end } else { last_char(s, r.start) };
             // `d$` on an empty line deletes nothing, but stays charwise.
@@ -159,7 +161,11 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             Some(Landing { pos, kind: Kind::Inclusive, want: Some(usize::MAX) })
         }
         LastNonBlank => {
-            let line = (line_of(s, cur) + n - 1).min(line_count(s) - 1);
+            let last = line_count(s) - 1;
+            if n > 1 && line_of(s, cur) == last {
+                return None;
+            }
+            let line = (line_of(s, cur) + n - 1).min(last);
             let r = line_range(s, line);
             let t = s[r.clone()].trim_end_matches([' ', '\t']);
             let pos = if t.is_empty() { r.start } else { prev_char(s, r.start + t.len()) };
@@ -184,17 +190,18 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             let steps = if m == CurrentLine { n - 1 } else { n };
             let line = line_of(s, cur);
             let last = line_count(s) - 1;
-            if line + steps > last && m == NextLineStart {
+            // Like `j`: a count past the end stops at the last line, unless already there.
+            if steps > 0 && line == last {
                 return None;
             }
             line_to((line + steps).min(last), &|st| clamp_normal(s, first_non_blank(s, st)))
         }
         PrevLineStart => {
             let line = line_of(s, cur);
-            if line < n {
+            if line == 0 {
                 return None;
             }
-            line_to(line - n, &|st| clamp_normal(s, first_non_blank(s, st)))
+            line_to(line.saturating_sub(n), &|st| clamp_normal(s, first_non_blank(s, st)))
         }
         Find { c, fwd, till } => find(s, cur, c, fwd, till, n, false),
         RepeatFind { reverse } => {
@@ -205,9 +212,13 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             let mut line = line_of(s, cur);
             let last = line_count(s) - 1;
             let blank = |l: usize| line_range(s, l).is_empty();
-            for _ in 0..n {
+            for i in 0..n {
+                let more = i + 1 < n;
                 if m == ParaFwd {
                     if line == last {
+                        if more {
+                            return None;
+                        }
                         break;
                     }
                     while line < last && blank(line) {
@@ -216,8 +227,14 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
                     while line < last && !blank(line) {
                         line += 1;
                     }
+                    if line == last && more && !blank(line) {
+                        return None;
+                    }
                 } else {
                     if line == 0 {
+                        if more {
+                            return None;
+                        }
                         break;
                     }
                     while line > 0 && blank(line) {
@@ -225,6 +242,9 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
                     }
                     while line > 0 && !blank(line) {
                         line -= 1;
+                    }
+                    if line == 0 && more && !blank(line) {
+                        return None;
                     }
                 }
             }
@@ -235,9 +255,6 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             } else {
                 r.start
             };
-            if pos == cur && !(cx.for_op && m == ParaFwd && pos == s.len() && pos != cur) {
-                return None;
-            }
             // An operator up to the very end is inclusive of the last char.
             if cx.for_op && m == ParaFwd && pos == s.len() && line == last && !blank(line) {
                 return Some(Landing { pos, kind: Kind::Exclusive, want: Some(col(pos)) });
@@ -256,13 +273,14 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
     }
 }
 
-fn back_wrap(s: &str, p: usize) -> Option<usize> {
+fn back_wrap(s: &str, p: usize, for_op: bool) -> Option<usize> {
     if p == 0 {
         return None;
     }
     let q = prev_char(s, p);
-    // Onto the previous line's last char (or the empty line).
-    if char_at(s, q) == Some('\n') { Some(last_char(s, q)) } else { Some(q) }
+    // Onto the previous line's last char (or the empty line); for an operator, just past it,
+    // so the line break goes but the char stays.
+    if char_at(s, q) == Some('\n') && !for_op { Some(last_char(s, q)) } else { Some(q) }
 }
 
 fn space_wrap(s: &str, p: usize, for_op: bool) -> Option<usize> {
@@ -456,6 +474,9 @@ fn find(s: &str, cur: usize, c: char, fwd: bool, till: bool, n: usize, repeat: b
     let (start, end) = (line_start(s, cur), line_end(s, cur));
     let mut p = cur;
     for i in 0..n {
+        if fwd && p >= end {
+            return None;
+        }
         let from = if fwd { next_char(s, p) } else { p };
         // `;` after `t` skips the char right next to the cursor.
         let from = if repeat && till && i == 0 && fwd && char_at(s, from) == Some(c) && from < end {

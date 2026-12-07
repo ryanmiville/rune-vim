@@ -118,6 +118,8 @@ pub enum Action {
     Increment { by: i64 },
     /// `<Esc>` in Normal mode: nothing.
     Cancel,
+    /// `.` after a Visual-mode change: the same change over an area of the same size.
+    VisualAgain { action: VisualAction, line: bool, lines: usize, cols: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -361,6 +363,11 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
             Key::Tab => ReplaceChar('\t'),
             _ => Cancel,
         },
+        // Macros aren't supported: `q{reg}` and `@{reg}` take their key and do nothing.
+        Key::Char('q' | '@') => {
+            next!(keys, &mut i);
+            Cancel
+        }
         Key::Char('g') => match keys.get(i) {
             None => return More,
             Some(Key::Char('J')) => {
