@@ -35,11 +35,27 @@ pub struct Ctx {
 pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) -> Option<Landing> {
     let n = count.unwrap_or(1).max(1);
     let col = |pos: usize| display_col(s, pos, cx.tabstop);
-    let ex = |pos: usize| Some(Landing { pos, kind: Kind::Exclusive, want: Some(col(pos)) });
-    let incl = |pos: usize| Some(Landing { pos, kind: Kind::Inclusive, want: Some(col(pos)) });
+    let ex = |pos: usize| {
+        Some(Landing {
+            pos,
+            kind: Kind::Exclusive,
+            want: Some(col(pos)),
+        })
+    };
+    let incl = |pos: usize| {
+        Some(Landing {
+            pos,
+            kind: Kind::Inclusive,
+            want: Some(col(pos)),
+        })
+    };
     let line_to = |line: usize, pos_in: &dyn Fn(usize) -> usize| {
         let start = line_range(s, line).start;
-        Some(Landing { pos: pos_in(start), kind: Kind::Linewise, want: None })
+        Some(Landing {
+            pos: pos_in(start),
+            kind: Kind::Linewise,
+            want: None,
+        })
     };
     use Motion::*;
     match m {
@@ -75,7 +91,11 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
         BackWrap | SpaceWrap => {
             let mut p = cur;
             for _ in 0..n {
-                let q = if m == BackWrap { back_wrap(s, p, cx.for_op) } else { space_wrap(s, p, cx.for_op) };
+                let q = if m == BackWrap {
+                    back_wrap(s, p, cx.for_op)
+                } else {
+                    space_wrap(s, p, cx.for_op)
+                };
                 match q {
                     Some(q) => p = q,
                     None if p == cur => return None,
@@ -101,11 +121,19 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             let start = line_range(s, target).start;
             // Visual mode may sit on the line end.
             let pos = if cx.want == usize::MAX {
-                if cx.visual { line_end(s, start) } else { last_char(s, start) }
+                if cx.visual {
+                    line_end(s, start)
+                } else {
+                    last_char(s, start)
+                }
             } else {
                 pos_at_col(s, start, cx.want, cx.tabstop, cx.visual)
             };
-            Some(Landing { pos, kind: Kind::Linewise, want: None })
+            Some(Landing {
+                pos,
+                kind: Kind::Linewise,
+                want: None,
+            })
         }
         WordFwd { big } => {
             let mut p = cur;
@@ -155,10 +183,22 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             }
             let target = (line + n - 1).min(last);
             let r = line_range(s, target);
-            let pos = if cx.for_op || r.is_empty() { r.end } else { last_char(s, r.start) };
+            let pos = if cx.for_op || r.is_empty() {
+                r.end
+            } else {
+                last_char(s, r.start)
+            };
             // `d$` on an empty line deletes nothing, but stays charwise.
-            let pos = if cx.for_op && !r.is_empty() { prev_char(s, r.end) } else { pos };
-            Some(Landing { pos, kind: Kind::Inclusive, want: Some(usize::MAX) })
+            let pos = if cx.for_op && !r.is_empty() {
+                prev_char(s, r.end)
+            } else {
+                pos
+            };
+            Some(Landing {
+                pos,
+                kind: Kind::Inclusive,
+                want: Some(usize::MAX),
+            })
         }
         LastNonBlank => {
             let last = line_count(s) - 1;
@@ -168,13 +208,21 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             let line = (line_of(s, cur) + n - 1).min(last);
             let r = line_range(s, line);
             let t = s[r.clone()].trim_end_matches([' ', '\t']);
-            let pos = if t.is_empty() { r.start } else { prev_char(s, r.start + t.len()) };
+            let pos = if t.is_empty() {
+                r.start
+            } else {
+                prev_char(s, r.start + t.len())
+            };
             incl(pos)
         }
         Column => {
             let start = line_start(s, cur);
             let p = pos_at_col(s, start, n - 1, cx.tabstop, false);
-            Some(Landing { pos: p, kind: Kind::Exclusive, want: Some(n - 1) })
+            Some(Landing {
+                pos: p,
+                kind: Kind::Exclusive,
+                want: Some(n - 1),
+            })
         }
         GotoLine | FirstLine => {
             let last = line_count(s) - 1;
@@ -194,14 +242,18 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             if steps > 0 && line == last {
                 return None;
             }
-            line_to((line + steps).min(last), &|st| clamp_normal(s, first_non_blank(s, st)))
+            line_to((line + steps).min(last), &|st| {
+                clamp_normal(s, first_non_blank(s, st))
+            })
         }
         PrevLineStart => {
             let line = line_of(s, cur);
             if line == 0 {
                 return None;
             }
-            line_to(line.saturating_sub(n), &|st| clamp_normal(s, first_non_blank(s, st)))
+            line_to(line.saturating_sub(n), &|st| {
+                clamp_normal(s, first_non_blank(s, st))
+            })
         }
         Find { c, fwd, till } => find(s, cur, c, fwd, till, n, false),
         RepeatFind { reverse } => {
@@ -251,13 +303,21 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             let r = line_range(s, line);
             // Past the last paragraph, `}` lands on the last char of the buffer.
             let pos = if m == ParaFwd && line == last && !blank(line) {
-                if cx.for_op { s.len() } else { last_char(s, r.start) }
+                if cx.for_op {
+                    s.len()
+                } else {
+                    last_char(s, r.start)
+                }
             } else {
                 r.start
             };
             // An operator up to the very end is inclusive of the last char.
             if cx.for_op && m == ParaFwd && pos == s.len() && line == last && !blank(line) {
-                return Some(Landing { pos, kind: Kind::Exclusive, want: Some(col(pos)) });
+                return Some(Landing {
+                    pos,
+                    kind: Kind::Exclusive,
+                    want: Some(col(pos)),
+                });
             }
             ex(pos)
         }
@@ -280,7 +340,11 @@ fn back_wrap(s: &str, p: usize, for_op: bool) -> Option<usize> {
     let q = prev_char(s, p);
     // Onto the previous line's last char (or the empty line); for an operator, just past it,
     // so the line break goes but the char stays.
-    if char_at(s, q) == Some('\n') && !for_op { Some(last_char(s, q)) } else { Some(q) }
+    if char_at(s, q) == Some('\n') && !for_op {
+        Some(last_char(s, q))
+    } else {
+        Some(q)
+    }
 }
 
 fn space_wrap(s: &str, p: usize, for_op: bool) -> Option<usize> {
@@ -411,7 +475,14 @@ pub(crate) fn bck_word(s: &str, p: &mut usize, count: usize, big: bool, mut stop
 
 /// `e`; with `stop`, a cursor already at a word's end stays (`cw`); with `empty`, an empty line
 /// is a word end.
-pub(crate) fn end_word(s: &str, p: &mut usize, count: usize, big: bool, mut stop: bool, empty: bool) -> bool {
+pub(crate) fn end_word(
+    s: &str,
+    p: &mut usize,
+    count: usize,
+    big: bool,
+    mut stop: bool,
+    empty: bool,
+) -> bool {
     for _ in 0..count {
         let sclass = cls(s, *p, big);
         if inc(s, p) == -1 {
@@ -470,7 +541,15 @@ fn bckend_word(s: &str, p: &mut usize, count: usize, big: bool) -> bool {
     true
 }
 
-fn find(s: &str, cur: usize, c: char, fwd: bool, till: bool, n: usize, repeat: bool) -> Option<Landing> {
+fn find(
+    s: &str,
+    cur: usize,
+    c: char,
+    fwd: bool,
+    till: bool,
+    n: usize,
+    repeat: bool,
+) -> Option<Landing> {
     let (start, end) = (line_start(s, cur), line_end(s, cur));
     let mut p = cur;
     for i in 0..n {
@@ -481,7 +560,13 @@ fn find(s: &str, cur: usize, c: char, fwd: bool, till: bool, n: usize, repeat: b
         // `;` after `t` skips the char right next to the cursor.
         let from = if repeat && till && i == 0 && fwd && char_at(s, from) == Some(c) && from < end {
             next_char(s, from)
-        } else if repeat && till && i == 0 && !fwd && from > start && char_at(s, prev_char(s, from)) == Some(c) {
+        } else if repeat
+            && till
+            && i == 0
+            && !fwd
+            && from > start
+            && char_at(s, prev_char(s, from)) == Some(c)
+        {
             prev_char(s, from)
         } else {
             from
@@ -497,13 +582,25 @@ fn find(s: &str, cur: usize, c: char, fwd: bool, till: bool, n: usize, repeat: b
             continue;
         }
     }
-    let pos = if till { if fwd { prev_char(s, p) } else { next_char(s, p) } } else { p };
+    let pos = if till {
+        if fwd {
+            prev_char(s, p)
+        } else {
+            next_char(s, p)
+        }
+    } else {
+        p
+    };
     if pos == cur && till {
         return None;
     }
     Some(Landing {
         pos,
-        kind: if fwd { Kind::Inclusive } else { Kind::Exclusive },
+        kind: if fwd {
+            Kind::Inclusive
+        } else {
+            Kind::Exclusive
+        },
         want: Some(display_col(s, pos, 8)),
     })
 }
@@ -513,10 +610,18 @@ const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
 /// `%`: the first bracket at or after the cursor on its line, and the one that matches it.
 fn match_pair(s: &str, cur: usize) -> Option<usize> {
     let end = line_end(s, cur);
-    let (at, c) = s[cur..end].char_indices().find(|(_, c)| PAIRS.iter().any(|(o, cl)| c == o || c == cl))?;
+    let (at, c) = s[cur..end]
+        .char_indices()
+        .find(|(_, c)| PAIRS.iter().any(|(o, cl)| c == o || c == cl))?;
     let at = cur + at;
     let (open, close, fwd) = PAIRS.iter().find_map(|&(o, cl)| {
-        if c == o { Some((o, cl, true)) } else if c == cl { Some((o, cl, false)) } else { None }
+        if c == o {
+            Some((o, cl, true))
+        } else if c == cl {
+            Some((o, cl, false))
+        } else {
+            None
+        }
     })?;
     let mut depth = 0i32;
     if fwd {

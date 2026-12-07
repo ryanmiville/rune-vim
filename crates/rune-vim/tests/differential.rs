@@ -41,7 +41,9 @@ fn unescape(s: &str) -> String {
 }
 
 fn escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\n', "\\n").replace('\t', "\\t")
+    s.replace('\\', "\\\\")
+        .replace('\n', "\\n")
+        .replace('\t', "\\t")
 }
 
 fn dir() -> PathBuf {
@@ -54,11 +56,18 @@ fn cases() -> Vec<Case> {
     src.lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
         .map(|l| {
-            let (text, keys) = l.split_once('\t').unwrap_or_else(|| panic!("no tab in case: {l}"));
+            let (text, keys) = l
+                .split_once('\t')
+                .unwrap_or_else(|| panic!("no tab in case: {l}"));
             let text = unescape(text);
             let cursor = text.find('|').unwrap_or(0);
             let text = text.replacen('|', "", 1);
-            Case { source: l.to_owned(), text, cursor, keys: keys.to_owned() }
+            Case {
+                source: l.to_owned(),
+                text,
+                cursor,
+                keys: keys.to_owned(),
+            }
         })
         .collect()
 }
@@ -83,7 +92,11 @@ fn engine(case: &Case) -> State {
         (line, p - text[..p].rfind('\n').map_or(0, |i| i + 1))
     };
     let reg = vim.register('"').cloned().unwrap_or_default();
-    let mode = if !vim.pending().is_empty() && vim.mode() == Mode::Normal { "no" } else { mode_name(vim.mode()) };
+    let mode = if !vim.pending().is_empty() && vim.mode() == Mode::Normal {
+        "no"
+    } else {
+        mode_name(vim.mode())
+    };
     State {
         lines: text.split('\n').map(str::to_owned).collect(),
         mode: mode.to_owned(),
@@ -123,9 +136,15 @@ fn decode(line: &str) -> State {
 }
 
 fn golden() -> HashMap<String, State> {
-    let Ok(src) = std::fs::read_to_string(dir().join("golden.txt")) else { return HashMap::new() };
+    let Ok(src) = std::fs::read_to_string(dir().join("golden.txt")) else {
+        return HashMap::new();
+    };
     let lines: Vec<&str> = src.lines().collect();
-    lines.chunks(2).filter(|c| c.len() == 2).map(|c| (c[0].to_owned(), decode(c[1]))).collect()
+    lines
+        .chunks(2)
+        .filter(|c| c.len() == 2)
+        .map(|c| (c[0].to_owned(), decode(c[1])))
+        .collect()
 }
 
 fn show(s: &State) -> String {
@@ -144,17 +163,26 @@ fn matches_neovim() {
     let mut failures = String::new();
     let mut failed = 0;
     for case in &cases {
-        if std::env::var_os("TRACE").is_some() { eprintln!("case {:?}", case.source); }
+        if std::env::var_os("TRACE").is_some() {
+            eprintln!("case {:?}", case.source);
+        }
         // A fresh Neovim per case: registers, `.` and the last Visual area are global to it.
         let want = match have_nvim.then(|| Nvim::start().unwrap()) {
             Some(mut n) => {
                 n.load(&case.text, case.cursor);
-                assert!(n.input(&case.keys), "nvim waits for more keys after {:?}", case.source);
+                assert!(
+                    n.input(&case.keys),
+                    "nvim waits for more keys after {:?}",
+                    case.source
+                );
                 n.state()
             }
             None => match gold.get(&case.source) {
                 Some(s) => s.clone(),
-                None => panic!("no golden answer for {:?}: run with nvim installed and UPDATE_GOLDEN=1", case.source),
+                None => panic!(
+                    "no golden answer for {:?}: run with nvim installed and UPDATE_GOLDEN=1",
+                    case.source
+                ),
             },
         };
         answers.push((case.source.clone(), want.clone()));
@@ -164,7 +192,10 @@ fn matches_neovim() {
             let _ = writeln!(
                 failures,
                 "\n{:?} keys {:?}\n  nvim {}\n  ours {}",
-                case.text, case.keys, show(&want), show(&got)
+                case.text,
+                case.keys,
+                show(&want),
+                show(&got)
             );
         }
     }
@@ -175,5 +206,9 @@ fn matches_neovim() {
         }
         std::fs::write(dir().join("golden.txt"), out).unwrap();
     }
-    assert!(failed == 0, "{failed} of {} cases differ from Neovim:{failures}", cases.len());
+    assert!(
+        failed == 0,
+        "{failed} of {} cases differ from Neovim:{failures}",
+        cases.len()
+    );
 }

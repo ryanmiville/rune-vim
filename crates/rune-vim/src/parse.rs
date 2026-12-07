@@ -14,10 +14,18 @@ pub enum Motion {
     BackWrap,
     /// `<Space>` in Normal mode: right, wrapping to the next line.
     SpaceWrap,
-    WordFwd { big: bool },
-    WordBack { big: bool },
-    WordEnd { big: bool },
-    WordEndBack { big: bool },
+    WordFwd {
+        big: bool,
+    },
+    WordBack {
+        big: bool,
+    },
+    WordEnd {
+        big: bool,
+    },
+    WordEndBack {
+        big: bool,
+    },
     LineStart,
     FirstNonBlank,
     LineEnd,
@@ -31,8 +39,14 @@ pub enum Motion {
     PrevLineStart,
     /// `_`: first non-blank, count - 1 lines down.
     CurrentLine,
-    Find { c: char, fwd: bool, till: bool },
-    RepeatFind { reverse: bool },
+    Find {
+        c: char,
+        fwd: bool,
+        till: bool,
+    },
+    RepeatFind {
+        reverse: bool,
+    },
     ParaFwd,
     ParaBack,
     MatchPair,
@@ -61,7 +75,10 @@ pub enum Operator {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
     Motion(Motion),
-    Object { obj: Object, inner: bool },
+    Object {
+        obj: Object,
+        inner: bool,
+    },
     /// The doubled operator (`dd`, `yy`, `>>`): count lines.
     Lines,
 }
@@ -87,12 +104,17 @@ pub enum Insert {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Move(Motion),
-    Op { op: Operator, target: Target },
+    Op {
+        op: Operator,
+        target: Target,
+    },
     Insert(Insert),
     /// `R`
     Replace,
     /// `x` (`fwd`) and `X`
-    DeleteChar { fwd: bool },
+    DeleteChar {
+        fwd: bool,
+    },
     /// `s`
     Substitute,
     /// `S`
@@ -103,23 +125,37 @@ pub enum Action {
     ChangeToEnd,
     /// `Y` (Neovim's default: to the end of the line)
     YankToEnd,
-    Put { before: bool, after: bool },
-    Join { spaces: bool },
+    Put {
+        before: bool,
+        after: bool,
+    },
+    Join {
+        spaces: bool,
+    },
     ReplaceChar(char),
     /// `~`
     ToggleCaseChar,
     Undo,
     Redo,
     Repeat,
-    Visual { line: bool },
+    Visual {
+        line: bool,
+    },
     /// `gv`
     Reselect,
     /// `<C-a>` and `<C-x>`
-    Increment { by: i64 },
+    Increment {
+        by: i64,
+    },
     /// `<Esc>` in Normal mode: nothing.
     Cancel,
     /// `.` after a Visual-mode change: the same change over an area of the same size.
-    VisualAgain { action: VisualAction, line: bool, lines: usize, cols: usize },
+    VisualAgain {
+        action: VisualAction,
+        line: bool,
+        lines: usize,
+        cols: usize,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,8 +247,16 @@ fn parse_motion(first: Key, keys: &[Key], i: &mut usize) -> Parse<Motion> {
         Key::Char('{') => ParaBack,
         Key::Char('%') => MatchPair,
         Key::Char(f @ ('f' | 'F' | 't' | 'T')) => match next!(keys, i) {
-            Key::Char(c) => Find { c, fwd: f.is_lowercase(), till: f == 't' || f == 'T' },
-            Key::Tab => Find { c: '\t', fwd: f.is_lowercase(), till: f == 't' || f == 'T' },
+            Key::Char(c) => Find {
+                c,
+                fwd: f.is_lowercase(),
+                till: f == 't' || f == 'T',
+            },
+            Key::Tab => Find {
+                c: '\t',
+                fwd: f.is_lowercase(),
+                till: f == 't' || f == 'T',
+            },
             _ => return Invalid,
         },
         Key::Char('g') => match next!(keys, i) {
@@ -308,24 +352,45 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
             let target = match k {
                 Key::Char(c) if c == line_key(op) => Target::Lines,
                 // `g~g~`, `gugu`, `gUgU`
-                Key::Char('g') if first == Key::Char('g') && keys.get(i) == Some(&Key::Char(line_key(op))) => {
+                Key::Char('g')
+                    if first == Key::Char('g') && keys.get(i) == Some(&Key::Char(line_key(op))) =>
+                {
                     i += 1;
                     Target::Lines
                 }
                 Key::Char('g') if first == Key::Char('g') && keys.get(i).is_none() => return More,
                 Key::Char(io @ ('i' | 'a')) => match parse_object(keys, &mut i) {
-                    Done(obj) => Target::Object { obj, inner: io == 'i' },
+                    Done(obj) => Target::Object {
+                        obj,
+                        inner: io == 'i',
+                    },
                     More => return More,
                     Invalid => return Invalid,
                 },
-                Key::Esc => return Done((Command { register, count, action: Action::Cancel }, i)),
+                Key::Esc => {
+                    return Done((
+                        Command {
+                            register,
+                            count,
+                            action: Action::Cancel,
+                        },
+                        i,
+                    ));
+                }
                 k => match parse_motion(k, keys, &mut i) {
                     Done(m) => Target::Motion(m),
                     More => return More,
                     Invalid => return Invalid,
                 },
             };
-            return Done((Command { register, count, action: Action::Op { op, target } }, i));
+            return Done((
+                Command {
+                    register,
+                    count,
+                    action: Action::Op { op, target },
+                },
+                i,
+            ));
         }
         Done(None) => i = before,
     }
@@ -345,8 +410,14 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
         Key::Char('D') => DeleteToEnd,
         Key::Char('C') => ChangeToEnd,
         Key::Char('Y') => YankToEnd,
-        Key::Char('p') => Put { before: false, after: false },
-        Key::Char('P') => Put { before: true, after: false },
+        Key::Char('p') => Put {
+            before: false,
+            after: false,
+        },
+        Key::Char('P') => Put {
+            before: true,
+            after: false,
+        },
         Key::Char('J') => Join { spaces: true },
         Key::Char('~') => ToggleCaseChar,
         Key::Char('u') => Undo,
@@ -385,7 +456,10 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
             Some(Key::Char(c @ ('p' | 'P'))) => {
                 let before = *c == 'P';
                 i += 1;
-                Put { before, after: true }
+                Put {
+                    before,
+                    after: true,
+                }
             }
             _ => match parse_motion(first, keys, &mut i) {
                 Done(m) => Move(m),
@@ -399,29 +473,47 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
             Invalid => return Invalid,
         },
     };
-    Done((Command { register, count, action }, i))
+    Done((
+        Command {
+            register,
+            count,
+            action,
+        },
+        i,
+    ))
 }
 
 /// Commands in Visual mode. Operators act on the selection at once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VisualAction {
     Move(Motion),
-    Object { obj: Object, inner: bool },
+    Object {
+        obj: Object,
+        inner: bool,
+    },
     Op(Operator),
     /// `x` and `X`/`D` act like `d` (the latter linewise).
     DeleteLines,
     ChangeLines,
     YankLines,
     /// `p`, or with `keep` `P`, which leaves the unnamed register as it was.
-    Put { keep: bool },
-    Join { spaces: bool },
+    Put {
+        keep: bool,
+    },
+    Join {
+        spaces: bool,
+    },
     ReplaceChar(char),
     /// `o`
     SwapEnds,
     /// `v` / `V`: switch kind, or leave when already that kind.
-    Switch { line: bool },
+    Switch {
+        line: bool,
+    },
     Exit,
-    Increment { by: i64 },
+    Increment {
+        by: i64,
+    },
 }
 
 pub fn parse_visual(keys: &[Key]) -> Parse<(Option<char>, Option<usize>, VisualAction, usize)> {
@@ -461,7 +553,10 @@ pub fn parse_visual(keys: &[Key]) -> Parse<(Option<char>, Option<usize>, VisualA
             _ => Exit,
         },
         Key::Char(io @ ('i' | 'a')) => match parse_object(keys, &mut i) {
-            Done(obj) => Object { obj, inner: io == 'i' },
+            Done(obj) => Object {
+                obj,
+                inner: io == 'i',
+            },
             More => return More,
             Invalid => return Invalid,
         },
@@ -513,16 +608,49 @@ mod tests {
         let Done((c, n)) = p("2d3w") else { panic!() };
         assert_eq!(n, 4);
         assert_eq!(c.count, Some(6));
-        assert_eq!(c.action, Action::Op { op: Operator::Delete, target: Target::Motion(Motion::WordFwd { big: false }) });
+        assert_eq!(
+            c.action,
+            Action::Op {
+                op: Operator::Delete,
+                target: Target::Motion(Motion::WordFwd { big: false })
+            }
+        );
         let Done((c, _)) = p("\"ayy") else { panic!() };
         assert_eq!(c.register, Some('a'));
-        assert_eq!(c.action, Action::Op { op: Operator::Yank, target: Target::Lines });
+        assert_eq!(
+            c.action,
+            Action::Op {
+                op: Operator::Yank,
+                target: Target::Lines
+            }
+        );
         let Done((c, _)) = p("gUiw") else { panic!() };
-        assert_eq!(c.action, Action::Op { op: Operator::Upper, target: Target::Object { obj: Object::Word { big: false }, inner: true } });
+        assert_eq!(
+            c.action,
+            Action::Op {
+                op: Operator::Upper,
+                target: Target::Object {
+                    obj: Object::Word { big: false },
+                    inner: true
+                }
+            }
+        );
         let Done((c, _)) = p("gUU") else { panic!() };
-        assert_eq!(c.action, Action::Op { op: Operator::Upper, target: Target::Lines });
+        assert_eq!(
+            c.action,
+            Action::Op {
+                op: Operator::Upper,
+                target: Target::Lines
+            }
+        );
         let Done((c, _)) = p("g~g~") else { panic!() };
-        assert_eq!(c.action, Action::Op { op: Operator::ToggleCase, target: Target::Lines });
+        assert_eq!(
+            c.action,
+            Action::Op {
+                op: Operator::ToggleCase,
+                target: Target::Lines
+            }
+        );
         assert_eq!(p("df"), More);
         let Done((c, _)) = p("0") else { panic!() };
         assert_eq!(c.action, Action::Move(Motion::LineStart));

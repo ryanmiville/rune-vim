@@ -1,1 +1,96 @@
 # rune-vim
+
+Vim keybindings for text inputs in [Rune](https://github.com/anomalyco/rune) apps.
+
+The crate has two layers:
+
+- `Vim`, a toolkit-free engine that owns a buffer, a cursor, the mode, registers and undo
+  history, and takes keys one at a time. It has no Rune dependency (build with
+  `--no-default-features`).
+- `VimField` (feature `rune`, on by default), which wraps a Rune `TextEdit` and builds a
+  `text_input` with the engine's key handler, a block cursor in Normal mode and a selection in
+  Visual mode.
+
+## Use
+
+```rust
+use rune::{Cx, El, TextStyle};
+use rune_vim::VimField;
+
+struct App { note: VimField }
+
+fn view(s: &App, _: &mut Cx<App>) -> El {
+    s.note.view(TextStyle::new(14.0, 400.0).mono(), |s: &mut App| &mut s.note)
+}
+```
+
+`VimField::vim()` exposes the engine for a status line (`mode()`, `pending()`, `line_col()`).
+`Look` sets the block cursor's colour and width and the Visual selection colour.
+
+Rune is a git dependency, so an app that uses this crate needs the same `[patch.crates-io]`
+block as this repository's `Cargo.toml`.
+
+The engine on its own:
+
+```rust
+use rune_vim::{Key, Vim};
+
+let mut vim = Vim::new("hello world");
+vim.feed_all(&Key::parse("wciwthere<Esc>").unwrap());
+assert_eq!(vim.text(), "hello there");
+```
+
+## What is supported
+
+| Area | Keys |
+|---|---|
+| Modes | Normal, Insert, Replace (`R`), Visual (`v`), Visual Line (`V`) |
+| Motions | `h j k l` `w b e ge W B E gE` `0 ^ $ g_ _ + - <CR>` `gg G` `f F t T ; ,` `%` `{ }` `<Left> <Right> <Up> <Down> <Home> <End>` |
+| Operators | `d c y` `> <` `g~ gu gU ~`, doubled for whole lines (`dd`, `cc`, `>>` ...) |
+| Text objects | `iw aw iW aW` `ip ap`, quotes `i" a" i' a' i\` a\``, pairs `i( a( i[ a[ i{ a{ i< a<` and their aliases `b B` |
+| Edits | `x X s S D C Y r J gJ p P gp gP` `~` `<C-a> <C-x>` |
+| Insert | `i a I A gI o O`, `<BS> <Del> <C-w> <C-u> <Tab> <CR>` with autoindent |
+| Visual | all operators, `o`, `gv`, `p P`, `r`, `J gJ`, `<C-a> <C-x>`, `iw ap i(` ... to grow the selection |
+| Counts | before commands and motions, `2d3w` style |
+| Repeat | `.` for Normal and Visual changes, with a new count |
+| Undo | `u <C-r>`, one step per change, cursor placed as Neovim places it |
+| Registers | unnamed, `"a`-`"z` (and `"A` to append), `"0` yank, `"1`-`"9` delete history, `"-` small delete, `"_` black hole, `"+`/`"*` through an optional `Clipboard` |
+
+`Options` defaults: `tabstop=4 shiftwidth=4 expandtab autoindent nostartofline`. The Neovim
+tests use the same settings.
+
+Left out on purpose: windows and panes, macros (`q` and `@` are swallowed), `:` commands,
+search (`/ ? n * #`), marks and jumps, Visual Block mode (`<C-v>`).
+
+## Tests
+
+`tests/differential.rs` runs every case in `tests/cases.txt` (576 of them) through the engine
+and through a headless Neovim over its msgpack RPC API, and compares buffer, mode, cursor,
+Visual anchor and the unnamed register. Each line of `cases.txt` is `text<TAB>keys`, where `|`
+marks the start cursor and `\n` / `\t` are escaped.
+
+Neovim's answers are cached in `tests/golden.txt`, so the test still runs on a machine with no
+`nvim`. After adding cases, regenerate it with Neovim installed:
+
+```sh
+UPDATE_GOLDEN=1 cargo test -p rune-vim --no-default-features --test differential
+```
+
+`tests/fuzz.rs` feeds random command sequences to both and reports differences. It is ignored
+by default; run it with `cargo test -p rune-vim --no-default-features --test fuzz -- --ignored`
+(`RUNE_VIM_FUZZ=<cases>`, `RUNE_VIM_FUZZ_SEED=<n>`). A few percent of random sequences still
+differ, mostly Neovim 0.9 quirks such as `{` on the last line.
+
+## Example
+
+`examples/editor` is one field with a status line:
+
+```sh
+cargo run -p editor
+cargo run -p editor -- --script examples/editor/scripts/edit.json --snap editor.png  # headless
+```
+
+## Credit
+
+The behaviour was checked against Zed's vim mode and Neovim. Zed's code is GPL, so none of it
+is copied here; it served only as a reference for which behaviours matter.

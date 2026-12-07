@@ -46,7 +46,10 @@ pub fn next_char(s: &str, pos: usize) -> usize {
 
 /// Offset of the char before `pos` (or 0).
 pub fn prev_char(s: &str, pos: usize) -> usize {
-    s[..pos].chars().next_back().map_or(0, |c| pos - c.len_utf8())
+    s[..pos]
+        .chars()
+        .next_back()
+        .map_or(0, |c| pos - c.len_utf8())
 }
 
 /// First non-blank char of the line starting at `start`, or the line end if it's all blank.
@@ -62,7 +65,11 @@ pub fn first_non_blank(s: &str, start: usize) -> usize {
 /// furthest right Normal mode's cursor may sit.
 pub fn last_char(s: &str, pos: usize) -> usize {
     let (start, end) = (line_start(s, pos), line_end(s, pos));
-    if start == end { start } else { prev_char(s, end) }
+    if start == end {
+        start
+    } else {
+        prev_char(s, end)
+    }
 }
 
 /// Clamps `pos` onto a char of its line, as Normal mode's cursor must be.
@@ -88,11 +95,17 @@ pub fn class(c: char, big: bool) -> u8 {
 /// Display column of `pos` within its line, with tabs expanded to `tabstop`.
 pub fn display_col(s: &str, pos: usize, tabstop: usize) -> usize {
     let start = line_start(s, pos);
-    s[start..pos].chars().fold(0, |col, c| advance(col, c, tabstop))
+    s[start..pos]
+        .chars()
+        .fold(0, |col, c| advance(col, c, tabstop))
 }
 
 fn advance(col: usize, c: char, tabstop: usize) -> usize {
-    if c == '\t' { col + tabstop - col % tabstop } else { col + 1 }
+    if c == '\t' {
+        col + tabstop - col % tabstop
+    } else {
+        col + 1
+    }
 }
 
 /// The char of the line starting at `start` that covers display column `want`, or its last char

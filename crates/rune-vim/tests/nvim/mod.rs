@@ -36,7 +36,16 @@ impl Nvim {
     pub fn start() -> Option<Nvim> {
         let bin = std::env::var("RUNE_VIM_NVIM").unwrap_or_else(|_| "nvim".into());
         let mut child = Command::new(bin)
-            .args(["--embed", "--headless", "--clean", "-n", "-i", "NONE", "--cmd", "let g:loaded_matchit = 1"])
+            .args([
+                "--embed",
+                "--headless",
+                "--clean",
+                "-n",
+                "-i",
+                "NONE",
+                "--cmd",
+                "let g:loaded_matchit = 1",
+            ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -55,13 +64,19 @@ impl Nvim {
                 }
             }
         });
-        let mut nvim = Nvim { child, stdin, responses, next_id: 1 };
+        let mut nvim = Nvim {
+            child,
+            stdin,
+            responses,
+            next_id: 1,
+        };
         nvim.command("set tabstop=4 shiftwidth=4 expandtab autoindent nostartofline");
         Some(nvim)
     }
 
     pub fn request(&mut self, method: &str, args: Vec<Value>) -> Value {
-        self.try_request(method, args).unwrap_or_else(|| panic!("nvim {method}: no answer"))
+        self.try_request(method, args)
+            .unwrap_or_else(|| panic!("nvim {method}: no answer"))
     }
 
     /// None when Neovim doesn't answer in time (it's waiting for the rest of a command).
@@ -98,11 +113,26 @@ impl Nvim {
         self.command("enew!");
         self.command("set undolevels=-1");
         let lines: Vec<Value> = text.split('\n').map(Value::from).collect();
-        self.request("nvim_buf_set_lines", vec![0.into(), 0.into(), (-1).into(), false.into(), Value::Array(lines)]);
+        self.request(
+            "nvim_buf_set_lines",
+            vec![
+                0.into(),
+                0.into(),
+                (-1).into(),
+                false.into(),
+                Value::Array(lines),
+            ],
+        );
         self.command("set undolevels=1000");
         let line = text[..cursor].matches('\n').count();
         let col = cursor - text[..cursor].rfind('\n').map_or(0, |i| i + 1);
-        self.request("nvim_win_set_cursor", vec![0.into(), Value::Array(vec![(line as i64 + 1).into(), (col as i64).into()])]);
+        self.request(
+            "nvim_win_set_cursor",
+            vec![
+                0.into(),
+                Value::Array(vec![(line as i64 + 1).into(), (col as i64).into()]),
+            ],
+        );
     }
 
     /// Types `keys` one at a time, as a person would: Neovim drops typed-ahead keys after an
@@ -136,25 +166,66 @@ impl Nvim {
     }
 
     pub fn state(&mut self) -> State {
-        let lines = self.request("nvim_buf_get_lines", vec![0.into(), 0.into(), (-1).into(), false.into()]);
-        let lines = lines.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_owned()).collect();
+        let lines = self.request(
+            "nvim_buf_get_lines",
+            vec![0.into(), 0.into(), (-1).into(), false.into()],
+        );
+        let lines = lines
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
         let mode = self.request("nvim_get_mode", vec![]);
-        let mode = mode.as_map().unwrap().iter().find(|(k, _)| k.as_str() == Some("mode")).unwrap().1.as_str().unwrap().to_owned();
+        let mode = mode
+            .as_map()
+            .unwrap()
+            .iter()
+            .find(|(k, _)| k.as_str() == Some("mode"))
+            .unwrap()
+            .1
+            .as_str()
+            .unwrap()
+            .to_owned();
         let cur = self.request("nvim_win_get_cursor", vec![0.into()]);
         let cur = cur.as_array().unwrap();
-        let cursor = (cur[0].as_u64().unwrap() as usize - 1, cur[1].as_u64().unwrap() as usize);
+        let cursor = (
+            cur[0].as_u64().unwrap() as usize - 1,
+            cur[1].as_u64().unwrap() as usize,
+        );
         let anchor = if mode == "v" || mode == "V" {
             let v = self.call("getpos", vec!["v".into()]);
             let v = v.as_array().unwrap();
-            Some((v[1].as_u64().unwrap() as usize - 1, v[2].as_u64().unwrap() as usize - 1))
+            Some((
+                v[1].as_u64().unwrap() as usize - 1,
+                v[2].as_u64().unwrap() as usize - 1,
+            ))
         } else {
             None
         };
-        let reg = self.call("getreg", vec!["\"".into()]).as_str().unwrap_or("").to_owned();
-        let regtype = self.call("getregtype", vec!["\"".into()]).as_str().unwrap_or("").to_owned();
+        let reg = self
+            .call("getreg", vec!["\"".into()])
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        let regtype = self
+            .call("getregtype", vec!["\"".into()])
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
         let linewise = regtype == "V";
-        let reg = if linewise { reg.strip_suffix('\n').unwrap_or(&reg).to_owned() } else { reg };
-        State { lines, mode, cursor, anchor, register: (reg, linewise) }
+        let reg = if linewise {
+            reg.strip_suffix('\n').unwrap_or(&reg).to_owned()
+        } else {
+            reg
+        };
+        State {
+            lines,
+            mode,
+            cursor,
+            anchor,
+            register: (reg, linewise),
+        }
     }
 }
 

@@ -21,7 +21,9 @@ pub fn select(s: &str, cur: usize, obj: Object, inner: bool, count: usize) -> Op
 }
 
 fn class_at(s: &str, p: usize, big: bool) -> u8 {
-    char_at(s, p).filter(|&c| c != '\n').map_or(0, |c| class(c, big))
+    char_at(s, p)
+        .filter(|&c| c != '\n')
+        .map_or(0, |c| class(c, big))
 }
 
 /// The run of same-class chars around `p` on its line.
@@ -43,7 +45,10 @@ fn word(s: &str, cur: usize, big: bool, inner: bool, n: usize) -> Option<Selecte
     let (ls, le) = (line_start(s, cur), line_end(s, cur));
     if ls == le {
         // An empty line: `iw`/`aw` select it (linewise in Vim, a no-op range here).
-        return Some(Selected { range: cur..cur, linewise: false });
+        return Some(Selected {
+            range: cur..cur,
+            linewise: false,
+        });
     }
     let first = run(s, cur, big);
     let on_blank = class_at(s, cur, big) == 0;
@@ -56,7 +61,10 @@ fn word(s: &str, cur: usize, big: bool, inner: bool, n: usize) -> Option<Selecte
             }
             range.end = run(s, range.end, big).end;
         }
-        return Some(Selected { range, linewise: false });
+        return Some(Selected {
+            range,
+            linewise: false,
+        });
     }
     // `aw`: a word and the blanks after it, or the blanks before it when none follow; on blanks,
     // the blanks and the word after them.
@@ -83,7 +91,10 @@ fn word(s: &str, cur: usize, big: bool, inner: bool, n: usize) -> Option<Selecte
             }
         }
     }
-    Some(Selected { range, linewise: false })
+    Some(Selected {
+        range,
+        linewise: false,
+    })
 }
 
 fn quote(s: &str, cur: usize, q: char, inner: bool, n: usize) -> Option<Selected> {
@@ -104,7 +115,11 @@ fn quote(s: &str, cur: usize, q: char, inner: bool, n: usize) -> Option<Selected
     }
     let (open, close) = if let Some(k) = quotes.iter().position(|&p| p == cur) {
         // On a quote: it opens when an even number of quotes come before it.
-        if k % 2 == 0 { (cur, *quotes.get(k + 1)?) } else { (quotes[k - 1], cur) }
+        if k % 2 == 0 {
+            (cur, *quotes.get(k + 1)?)
+        } else {
+            (quotes[k - 1], cur)
+        }
     } else {
         let before = quotes.iter().filter(|&&p| p < cur).count();
         if before % 2 == 1 {
@@ -133,7 +148,10 @@ fn quote(s: &str, cur: usize, q: char, inner: bool, n: usize) -> Option<Selected
         }
         r
     };
-    Some(Selected { range, linewise: false })
+    Some(Selected {
+        range,
+        linewise: false,
+    })
 }
 
 /// The innermost unmatched `open` before (or at) `p`, and its match.
@@ -141,7 +159,11 @@ fn enclosing(s: &str, p: usize, open: char, close: char) -> Option<(usize, usize
     let mut depth = 0;
     let mut start = None;
     // A cursor on the closing bracket belongs to its pair.
-    let from = if char_at(s, p) == Some(close) { p } else { next_char(s, p) };
+    let from = if char_at(s, p) == Some(close) {
+        p
+    } else {
+        next_char(s, p)
+    };
     for (i, c) in s[..from].char_indices().rev() {
         if c == close && i != p {
             depth += 1;
@@ -182,7 +204,10 @@ fn pair(s: &str, cur: usize, open: char, close: char, inner: bool, n: usize) -> 
         (a, b) = enclosing(s, prev_char(s, a), open, close)?;
     }
     if !inner {
-        return Some(Selected { range: a..b + close.len_utf8(), linewise: false });
+        return Some(Selected {
+            range: a..b + close.len_utf8(),
+            linewise: false,
+        });
     }
     let mut start = a + open.len_utf8();
     let mut end = b;
@@ -200,7 +225,10 @@ fn pair(s: &str, cur: usize, open: char, close: char, inner: bool, n: usize) -> 
             }
         }
     }
-    Some(Selected { range: start..end, linewise })
+    Some(Selected {
+        range: start..end,
+        linewise,
+    })
 }
 
 fn paragraph(s: &str, cur: usize, inner: bool, n: usize) -> Option<Selected> {
@@ -245,5 +273,8 @@ fn paragraph(s: &str, cur: usize, inner: bool, n: usize) -> Option<Selected> {
         }
     }
     let range = line_range(s, first).start..line_range(s, end).end;
-    Some(Selected { range, linewise: true })
+    Some(Selected {
+        range,
+        linewise: true,
+    })
 }
