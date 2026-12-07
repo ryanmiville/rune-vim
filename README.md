@@ -25,7 +25,7 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
 ```
 
 `VimField::vim()` exposes the engine for a status line (`mode()`, `pending()`, `line_col()`).
-`Look` sets the block cursor's colour and width and the Visual selection colour.
+`Look` sets the block cursor's colour and the Visual selection colour.
 
 Rune is a git dependency, so an app that uses this crate needs the same `[patch.crates-io]`
 block as this repository's `Cargo.toml`.
