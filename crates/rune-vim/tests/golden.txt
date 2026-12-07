@@ -1,0 +1,1136 @@
+|hello world	l
+hello world	n	0,1	-		0
+|hello world	3l
+hello world	n	0,3	-		0
+hello worl|d	l
+hello world	n	0,10	-		0
+hello |world	h
+hello world	n	0,5	-		0
+|hello	h
+hello	n	0,0	-		0
+|hello world foo	w
+hello world foo	n	0,6	-		0
+|hello world foo	2w
+hello world foo	n	0,12	-		0
+|foo.bar(baz)	w
+foo.bar(baz)	n	0,3	-		0
+|foo.bar(baz)	3w
+foo.bar(baz)	n	0,7	-		0
+|foo.bar baz	W
+foo.bar baz	n	0,8	-		0
+|one\n\ntwo	w
+one\n\ntwo	n	1,0	-		0
+|one\n\ntwo	2w
+one\n\ntwo	n	2,0	-		0
+one tw|o	w
+one two	n	0,6	-		0
+|one\n  two	w
+one\n  two	n	1,2	-		0
+hello wor|ld	b
+hello world	n	0,6	-		0
+hello |world	b
+hello world	n	0,0	-		0
+one\n\nt|wo	b
+one\n\ntwo	n	2,0	-		0
+one\n\nt|wo	2b
+one\n\ntwo	n	1,0	-		0
+foo.bar(ba|z)	B
+foo.bar(baz)	n	0,0	-		0
+foo.bar(ba|z)	b
+foo.bar(baz)	n	0,8	-		0
+|hello world	e
+hello world	n	0,4	-		0
+hell|o world	e
+hello world	n	0,10	-		0
+|foo.bar	e
+foo.bar	n	0,2	-		0
+|foo.bar baz	E
+foo.bar baz	n	0,6	-		0
+|a\n\nbc	e
+a\n\nbc	n	2,1	-		0
+hello |world	ge
+hello world	n	0,4	-		0
+hello w|orld	gE
+hello world	n	0,4	-		0
+one\n\n|two	ge
+one\n\ntwo	n	1,0	-		0
+   |hello	0
+   hello	n	0,0	-		0
+|   hello	^
+   hello	n	0,3	-		0
+|hello world	$
+hello world	n	0,10	-		0
+|ab\ncd\nef	2$
+ab\ncd\nef	n	1,1	-		0
+|abc\nab\nabcd	llj
+abc\nab\nabcd	n	1,1	-		0
+|abc\nab\nabcd	lljj
+abc\nab\nabcd	n	2,2	-		0
+|abc\na\nabcd	$jj
+abc\na\nabcd	n	2,3	-		0
+abc\nab\na|bcd	k
+abc\nab\nabcd	n	1,1	-		0
+|a\nb\nc	5j
+a\nb\nc	n	2,0	-		0
+a\nb\n|c	j
+a\nb\nc	n	2,0	-		0
+a\nb\n|c	9k
+a\nb\nc	n	0,0	-		0
+|a\nb\nc	G
+a\nb\nc	n	2,0	-		0
+|a\nb\nc	2G
+a\nb\nc	n	1,0	-		0
+a\nb\n|c	gg
+a\nb\nc	n	0,0	-		0
+ab|c\n  def\nghi	G
+abc\n  def\nghi	n	2,2	-		0
+abc\n  def\ngh|i	gg
+abc\n  def\nghi	n	0,2	-		0
+abc\n  def\ngh|i	2gg
+abc\n  def\nghi	n	1,2	-		0
+|abc\n  def	+
+abc\n  def	n	1,2	-		0
+abc\n  |def	-
+abc\n  def	n	0,0	-		0
+|abc\n  def	<CR>
+abc\n  def	n	1,2	-		0
+|  abc	_
+  abc	n	0,2	-		0
+|hello world	fo
+hello world	n	0,4	-		0
+|hello world	2fo
+hello world	n	0,7	-		0
+|hello world	to
+hello world	n	0,3	-		0
+hello worl|d	Fo
+hello world	n	0,7	-		0
+hello worl|d	To
+hello world	n	0,8	-		0
+|a,b,c,d	f,;
+a,b,c,d	n	0,3	-		0
+|a,b,c,d	f,;;,
+a,b,c,d	n	0,3	-		0
+|a,b,c,d	t,;
+a,b,c,d	n	0,2	-		0
+|hello	fz
+hello	n	0,0	-		0
+|one\ntwo\n\nthree\nfour	}
+one\ntwo\n\nthree\nfour	n	2,0	-		0
+|one\ntwo\n\nthree\nfour	2}
+one\ntwo\n\nthree\nfour	n	4,3	-		0
+one\ntwo\n\nthree\nfo|ur	{
+one\ntwo\n\nthree\nfour	n	2,0	-		0
+|one\ntwo	}
+one\ntwo	n	1,2	-		0
+|foo(bar)	%
+foo(bar)	n	0,7	-		0
+foo(ba|r)	%
+foo(bar)	n	0,3	-		0
+foo(bar|)	%
+foo(bar)	n	0,3	-		0
+|if (a) { b[1] }	%
+if (a) { b[1] }	n	0,5	-		0
+if (a) |{ b[1] }	%
+if (a) { b[1] }	n	0,14	-		0
+|hello world	5|
+hello world	n	0,4	-		0
+|hello world	w0
+hello world	n	0,0	-		0
+|hello world	<Space><Space>
+hello world	n	0,2	-		0
+ab\n|cd	<BS>
+ab\ncd	n	0,1	-		0
+a|b\ncd	<Space><Space>
+ab\ncd	n	1,1	-		0
+|hello  	g_
+hello  	n	0,4	-		0
+|\tab\n\tcd	jl
+\tab\n\tcd	n	1,1	-		0
+|x\n\tab	$j
+x\n\tab	n	1,2	-		0
+|tab\n\tx	llj
+tab\n\tx	n	1,0	-		0
+|hello world	x
+ello world	n	0,0	-	h	0
+|hello world	3x
+lo world	n	0,0	-	hel	0
+hell|o	x
+hell	n	0,3	-	o	0
+hell|o	5x
+hell	n	0,3	-	o	0
+|	x
+	n	0,0	-		0
+hel|lo	X
+helo	n	0,2	-	l	0
+|hello	X
+hello	n	0,0	-		0
+hel|lo	5X
+lo	n	0,0	-	hel	0
+|hello world	dw
+world	n	0,0	-	hello 	0
+|hello world	d2w
+	n	0,0	-	hello world	0
+|hello world	2dw
+	n	0,0	-	hello world	0
+hello |world	dw
+hello 	n	0,5	-	world	0
+|one\ntwo	dw
+\ntwo	n	0,0	-	one	0
+one |two\nthree	dw
+one \nthree	n	0,3	-	two	0
+one |two\nthree	d2w
+one 	n	0,3	-	two\nthree	0
+|  one\ntwo	dw
+one\ntwo	n	0,0	-	  	0
+one  |   \ntwo	dw
+one  \ntwo	n	0,4	-	   	0
+|foo.bar	dw
+.bar	n	0,0	-	foo	0
+|foo.bar	dW
+	n	0,0	-	foo.bar	0
+hello |world	db
+world	n	0,0	-	hello 	0
+hello wo|rld	db
+hello rld	n	0,6	-	wo	0
+|hello world	de
+ world	n	0,0	-	hello	0
+|hello world	dE
+ world	n	0,0	-	hello	0
+hello |world	d$
+hello 	n	0,5	-	world	0
+hello |world	D
+hello 	n	0,5	-	world	0
+hello |world\nfoo	2D
+hello 	n	0,5	-	world\nfoo	0
+hello |world	d0
+world	n	0,0	-	hello 	0
+   hello |world	d^
+   world	n	0,3	-	hello 	0
+|one\ntwo\nthree	dd
+two\nthree	n	0,0	-	one	1
+one\n|two\nthree	dd
+one\nthree	n	1,0	-	two	1
+one\ntwo\n|three	dd
+one\ntwo	n	1,0	-	three	1
+|one	dd
+	n	0,0	-	one	1
+|one\ntwo\nthree	2dd
+three	n	0,0	-	one\ntwo	1
+|one\ntwo\nthree	5dd
+	n	0,0	-	one\ntwo\nthree	1
+one\n  t|wo\nthree	dd
+one\nthree	n	1,3	-	  two	1
+|one\ntwo\nthree	dj
+three	n	0,0	-	one\ntwo	1
+one\n|two\nthree	dk
+three	n	0,0	-	one\ntwo	1
+one\ntwo\n|three	dj
+one\ntwo\nthree	n	2,0	-		0
+|one\ntwo\nthree	dG
+	n	0,0	-	one\ntwo\nthree	1
+one\n|two\nthree	dgg
+three	n	0,0	-	one\ntwo	1
+|hello world	dfo
+ world	n	0,0	-	hello	0
+|hello world	dto
+o world	n	0,0	-	hell	0
+hello worl|d	dFo
+hello wd	n	0,7	-	orl	0
+hello worl|d	dTo
+hello wod	n	0,8	-	rl	0
+|one\ntwo\n\nthree	d}
+\nthree	n	0,0	-	one\ntwo	1
+o|ne\ntwo\n\nthree	d}
+o\n\nthree	n	0,0	-	ne\ntwo	0
+one\ntwo\n\nthr|ee	d{
+one\ntwo\nee	n	2,0	-	\nthr	0
+|foo(bar)	d%
+	n	0,0	-	foo(bar)	0
+|ab\ncd	dl
+b\ncd	n	0,0	-	a	0
+a|b\ncd	dl
+a\ncd	n	0,0	-	b	0
+a|b	dh
+b	n	0,0	-	a	0
+|ab	dh
+ab	n	0,0	-		0
+hello |world	dd
+	n	0,0	-	hello world	1
+|hello world	d3l
+lo world	n	0,0	-	hel	0
+|hello world	cwbye<Esc>
+bye world	n	0,2	-	hello	0
+hello |world	cwx<Esc>
+hello x	n	0,6	-	world	0
+hel|lo world	cwx<Esc>
+helx world	n	0,3	-	lo	0
+|hello world	c2wx<Esc>
+x	n	0,0	-	hello world	0
+|a  b	cwx<Esc>
+x  b	n	0,0	-	a	0
+a| b	cwx<Esc>
+axb	n	0,1	-	 	0
+|hello world	ceX<Esc>
+X world	n	0,0	-	hello	0
+hello |world	cbX<Esc>
+Xworld	n	0,0	-	hello 	0
+hello |world	c$X<Esc>
+hello X	n	0,6	-	world	0
+hello |world	CX<Esc>
+hello X	n	0,6	-	world	0
+|one\ntwo	ccX<Esc>
+X\ntwo	n	0,0	-	one	1
+  |one\ntwo	ccX<Esc>
+  X\ntwo	n	0,2	-	  one	1
+  |one\ntwo	cc<Esc>
+\ntwo	n	0,0	-	  one	1
+|one\ntwo\nthree	2ccX<Esc>
+X\nthree	n	0,0	-	one\ntwo	1
+|one\ntwo	SX<Esc>
+X\ntwo	n	0,0	-	one	1
+|hello	sX<Esc>
+Xello	n	0,0	-	h	0
+|hello	3sX<Esc>
+Xlo	n	0,0	-	hel	0
+|	sX<Esc>
+X	n	0,0	-		0
+|hello world	cfoX<Esc>
+X world	n	0,0	-	hello	0
+|one\ntwo	cjX<Esc>
+X	n	0,0	-	one\ntwo	1
+|hello world	yyp
+hello world\nhello world	n	1,0	-	hello world	1
+|hello world	yyP
+hello world\nhello world	n	0,0	-	hello world	1
+|one\ntwo	yyjp
+one\ntwo\none	n	2,0	-	one	1
+|one\ntwo	2yyGp
+one\ntwo\none\ntwo	n	2,0	-	one\ntwo	1
+|hello world	ywP
+hello hello world	n	0,5	-	hello 	0
+|hello world	yw$p
+hello worldhello 	n	0,16	-	hello 	0
+hello |world	yb
+hello world	n	0,0	-	hello 	0
+hello |world	ybP
+hello hello world	n	0,5	-	hello 	0
+|one\ntwo	yj
+one\ntwo	n	0,0	-	one\ntwo	1
+one\n|two	yk
+one\ntwo	n	0,0	-	one\ntwo	1
+|hello	y$
+hello	n	0,0	-	hello	0
+|hello	Y
+hello	n	0,0	-	hello	0
+he|llo	yl
+hello	n	0,2	-	l	0
+|hello world	dwP
+hello world	n	0,5	-	hello 	0
+|hello world	dwp
+whello orld	n	0,6	-	hello 	0
+|hello world	x$p
+ello worldh	n	0,10	-	h	0
+|ab	xp
+ba	n	0,1	-	a	0
+|hello	yl3p
+hhhhello	n	0,3	-	h	0
+|one\ntwo	yy3p
+one\none\none\none\ntwo	n	1,0	-	one	1
+|one\ntwo	ddp
+two\none	n	1,0	-	one	1
+one\n|two	ddP
+two\none	n	0,0	-	two	1
+|one\ntwo\nthree	yjGp
+one\ntwo\nthree\none\ntwo	n	3,0	-	one\ntwo	1
+|hello world	"ayw"ap
+hhello ello world	n	0,6	-	hello 	0
+|hello world	"ayw"Ayw"ap
+hhello hello ello world	n	0,12	-	hello hello 	0
+|one\ntwo	"ayy"byyj"aP
+one\none\ntwo	n	1,0	-	one	1
+|hello world	yw"_dw
+world	n	0,0	-	hello 	0
+|hello world	"_dwP
+world	n	0,0	-		0
+|one\ntwo\nthree	dddd"2p
+three\none	n	1,0	-	two	1
+|one\ntwo\nthree	yyjdd"0p
+one\nthree\none	n	2,0	-	two	1
+|one two	yiwwviwp
+one one	n	0,6	-	two	0
+|one\ntwo	yyjVp
+one\none	n	1,0	-	two	1
+|hello\n  world	yyjp
+hello\n  world\nhello	n	2,0	-	hello	1
+|a\nb	yy"_ddp
+b\na	n	1,0	-	a	1
+hello |world	yiw0P
+worldhello world	n	0,4	-	world	0
+|hello	ylgp
+hhello	n	0,2	-	h	0
+hello w|orld foo	diw
+hello  foo	n	0,6	-	world	0
+hello w|orld foo	daw
+hello foo	n	0,6	-	world 	0
+hello foo w|orld	daw
+hello foo	n	0,8	-	 world	0
+hello |  world	diw
+helloworld	n	0,5	-	   	0
+hello |  world	daw
+hello	n	0,4	-	   world	0
+|foo.bar baz	diw
+.bar baz	n	0,0	-	foo	0
+|foo.bar baz	diW
+ baz	n	0,0	-	foo.bar	0
+|one two three	d2aw
+three	n	0,0	-	one two 	0
+|one two three	d3iw
+ three	n	0,0	-	one two	0
+say "he|llo" now	di"
+say "" now	n	0,5	-	hello	0
+say "he|llo" now	da"
+say now	n	0,4	-	"hello" 	0
+say |"hello" now	di"
+say "" now	n	0,5	-	hello	0
+|say "hello" now	di"
+say "" now	n	0,5	-	hello	0
+say 'a|b'	di'
+say ''	n	0,5	-	ab	0
+x = "a" + "|b"	da"
+x = "a" +	n	0,8	-	 "b"	0
+foo(a, |b)	di(
+foo()	n	0,4	-	a, b	0
+foo(a, |b)	da(
+foo	n	0,2	-	(a, b)	0
+foo(a, |b)	dib
+foo()	n	0,4	-	a, b	0
+foo(a, (b|))	di(
+foo(a, ())	n	0,8	-	b	0
+foo(a, (b|))	2di(
+foo()	n	0,4	-	a, (b)	0
+|foo(a)	di(
+foo()	n	0,4	-	a	0
+x[1|2]	di[
+x[]	n	0,2	-	12	0
+<a|b>	di<lt>
+<>	n	0,1	-	ab	0
+fn x() {\n    a|;\n}	di{
+fn x() {\n}	n	1,0	-	    a;	1
+fn x() {\n    a|;\n}	da{
+fn x() 	n	0,6	-	{\n    a;\n}	0
+fn x() {\n    a|;\n}	ci{X<Esc>
+fn x() {\n    X\n}	n	1,4	-	    a;	1
+{ a| }	ci{X<Esc>
+{X}	n	0,1	-	 a 	0
+one\n|two\n\nthree	dip
+\nthree	n	0,0	-	one\ntwo	1
+one\n|two\n\nthree	dap
+three	n	0,0	-	one\ntwo\n	1
+one\n\n|two	dap
+one	n	0,0	-	\ntwo	1
+one\n|\n\ntwo	dip
+one\ntwo	n	1,0	-	\n	1
+one\n|two\n\nthree	yip
+one\ntwo\n\nthree	n	0,0	-	one\ntwo	1
+hello w|orld	ciwX<Esc>
+hello X	n	0,6	-	world	0
+hello w|orld	yiwP
+hello worldworld	n	0,10	-	world	0
+say "he|llo"	ci"X<Esc>
+say "X"	n	0,5	-	hello	0
+|hello	iX<Esc>
+Xhello	n	0,0	-		0
+hel|lo	aX<Esc>
+hellXo	n	0,4	-		0
+hell|o	aX<Esc>
+helloX	n	0,5	-		0
+  hel|lo	IX<Esc>
+  Xhello	n	0,2	-		0
+he|llo	AX<Esc>
+helloX	n	0,5	-		0
+|	aX<Esc>
+X	n	0,0	-		0
+  he|llo	gIX<Esc>
+X  hello	n	0,0	-		0
+|hello	oX<Esc>
+hello\nX	n	1,0	-		0
+|hello	OX<Esc>
+X\nhello	n	0,0	-		0
+  |hello	oX<Esc>
+  hello\n  X	n	1,2	-		0
+  |hello	o<Esc>
+  hello\n	n	1,0	-		0
+  |hello	oX<CR>Y<Esc>
+  hello\n  X\n  Y	n	2,2	-		0
+  |hello	o<CR>Y<Esc>
+  hello\n\n  Y	n	2,2	-		0
+|hello	3iab<Esc>
+abababhello	n	0,5	-		0
+|hello	3aab<Esc>
+habababello	n	0,6	-		0
+|hello	3oab<Esc>
+hello\nab\nab\nab	n	3,1	-		0
+|hello	2Oab<Esc>
+ab\nab\nhello	n	1,1	-		0
+  |hello	2oab<Esc>
+  hello\n  ab\n  ab	n	2,3	-		0
+|hello	iab<BS><Esc>
+ahello	n	0,0	-		0
+hel|lo	i<BS><BS><Esc>
+hlo	n	0,0	-		0
+one\n|two	i<BS><Esc>
+onetwo	n	0,2	-		0
+|hello	A<CR>world<Esc>
+hello\nworld	n	1,4	-		0
+he|llo	i<CR><Esc>
+he\nllo	n	1,0	-		0
+  he|llo	i<CR><Esc>
+  he\n  llo	n	1,1	-		0
+|hello world	A foo bar<C-w><Esc>
+hello world foo 	n	0,15	-		0
+|hello world	A<C-w><Esc>
+hello 	n	0,5	-		0
+|hello world	Afoo<C-u><Esc>
+hello world	n	0,10	-		0
+  |hello	A<C-u><Esc>
+  	n	0,1	-		0
+|ab	i<Tab><Esc>
+    ab	n	0,3	-		0
+a|b	i<Tab><Esc>
+a   b	n	0,3	-		0
+|hello	ix<Left>y<Esc>
+yxhello	n	0,0	-		0
+|hello	A<Left><Left><Del><Esc>
+helo	n	0,2	-		0
+|hello	iab
+abhello	i	0,2	-		0
+|hello	A
+hello	i	0,5	-		0
+|hello	o
+hello\n	i	1,0	-		0
+|hello	rx
+xello	n	0,0	-		0
+|hello	3rx
+xxxlo	n	0,2	-		0
+hel|lo	5rx
+hello	n	0,3	-		0
+|hello	r<CR>
+\nello	n	1,0	-		0
+|hello	Rab<Esc>
+abllo	n	0,1	-		0
+hel|lo	Rabcd<Esc>
+helabcd	n	0,6	-		0
+|hello	Rab<BS><BS><BS><Esc>
+hello	n	0,0	-		0
+|hello	~
+Hello	n	0,1	-		0
+|hello	3~
+HELlo	n	0,3	-		0
+hell|o	~
+hellO	n	0,4	-		0
+|héllo	3~
+HÉLlo	n	0,4	-		0
+|hello world	gUw
+HELLO world	n	0,0	-		0
+|hello world	gUU
+HELLO WORLD	n	0,0	-		0
+|Hello World	g~~
+hELLO wORLD	n	0,0	-		0
+|Hello World	guu
+hello world	n	0,0	-		0
+hello |world	gUiw
+hello WORLD	n	0,6	-		0
+|Hello World	g~w
+hELLO World	n	0,0	-		0
+|one\ntwo	gUj
+ONE\nTWO	n	0,0	-		0
+|hello world	gUgU
+HELLO WORLD	n	0,0	-		0
+|hello	>>
+    hello	n	0,0	-		0
+  |hello	>>
+      hello	n	0,2	-		0
+      |hello	<lt><lt>
+  hello	n	0,6	-		0
+  |hello	<lt><lt>
+hello	n	0,2	-		0
+|one\ntwo\nthree	3>>
+    one\n    two\n    three	n	0,0	-		0
+|one\ntwo	>j
+    one\n    two	n	0,0	-		0
+|one\n\ntwo	>2j
+    one\n\n    two	n	0,0	-		0
+hel|lo	>>
+    hello	n	0,3	-		0
+    hel|lo	<lt><lt>
+hello	n	0,4	-		0
+|a\nb	>ip
+    a\n    b	n	0,0	-		0
+|one\ntwo	J
+one two	n	0,3	-		0
+|one\n   two	J
+one two	n	0,3	-		0
+|one \ntwo	J
+one two	n	0,4	-		0
+|one\n\ntwo	J
+one\ntwo	n	0,2	-		0
+|one\ntwo\nthree	3J
+one two three	n	0,7	-		0
+|one\n)two	J
+one)two	n	0,3	-		0
+|one\n  two	gJ
+one  two	n	0,3	-		0
+|one	J
+one	n	0,0	-		0
+|\ntwo	J
+two	n	0,0	-		0
+|hello world	dwu
+hello world	n	0,0	-	hello 	0
+|hello world	dwdwuu
+hello world	n	0,0	-	world	0
+|hello world	dwu<C-r>
+world	n	0,0	-	hello 	0
+|one\ntwo\nthree	jddu
+one\ntwo\nthree	n	1,0	-	two	1
+|one\ntwo\nthree	jddkddu
+one\nthree	n	0,0	-	one	1
+|hello	iab<Esc>u
+hello	n	0,0	-		0
+|hello	Aab<Esc>u
+hello	n	0,4	-		0
+|one\ntwo	oX<Esc>u
+one\ntwo	n	0,0	-		0
+|one\ntwo	jOX<Esc>u
+one\ntwo	n	1,0	-		0
+|hello world	wcwX<Esc>u
+hello world	n	0,6	-	world	0
+|hello world	xxxu
+llo world	n	0,0	-	l	0
+|hello world	3xu
+hello world	n	0,0	-	hel	0
+hello |world	xxuu<C-r>
+hello orld	n	0,6	-	o	0
+|one\ntwo\nthree	Gddggu
+one\ntwo\nthree	n	2,0	-	three	1
+|one\ntwo\nthree	ddu<C-r>
+two\nthree	n	0,0	-	one	1
+|hello	~~~u
+HEllo	n	0,2	-		0
+|a b c	wxwxu
+a  c	n	0,3	-	c	0
+|one\ntwo	Jux
+ne\ntwo	n	0,0	-	o	0
+|hello world foo	dw.
+foo	n	0,0	-	world 	0
+|hello world foo	dw2.
+	n	0,0	-	world foo	0
+|a\nb\nc\nd	dd.
+c\nd	n	0,0	-	b	1
+|one two	cwX<Esc>w.
+X X	n	0,2	-	two	0
+|a b c	x..
+ c	n	0,0	-	b	0
+|ab	iX<Esc>.
+XXab	n	0,0	-		0
+|ab	AX<Esc>j.
+abXX	n	0,3	-		0
+|one\ntwo	AX<Esc>j.
+oneX\ntwoX	n	1,3	-		0
+|hello	3x.
+	n	0,0	-	lo	0
+|one\ntwo	>>j.
+    one\n    two	n	1,0	-		0
+|abc	rx.l.
+xxc	n	0,1	-		0
+|one\ntwo	oX<Esc>.
+one\nX\nX\ntwo	n	2,0	-		0
+|a b	ciwX<Esc>w.
+X X	n	0,2	-	b	0
+|hello world	v
+hello world	v	0,0	0,0		0
+|hello world	vl
+hello world	v	0,1	0,0		0
+|hello world	ve
+hello world	v	0,4	0,0		0
+|hello world	vw
+hello world	v	0,6	0,0		0
+|hello world	vey
+hello world	n	0,0	-	hello	0
+|hello world	ved
+ world	n	0,0	-	hello	0
+|hello world	vex
+ world	n	0,0	-	hello	0
+hello |world	vbd
+orld	n	0,0	-	hello w	0
+|hello world	vecX<Esc>
+X world	n	0,0	-	hello	0
+|hello world	veU
+HELLO world	n	0,0	-		0
+|hello world	vU
+Hello world	n	0,0	-		0
+|Hello	v$~
+hELLO	n	0,0	-		0
+|hello world	verx
+xxxxx world	n	0,0	-		0
+|hello	v$
+hello	v	0,5	0,0		0
+|ab\ncd	v$d
+cd	n	0,0	-	ab\n	0
+|ab\ncd	v$y
+ab\ncd	n	0,0	-	ab\n	0
+|one\ntwo\nthree	V
+one\ntwo\nthree	V	0,0	0,0		0
+|one\ntwo\nthree	Vj
+one\ntwo\nthree	V	1,0	0,0		0
+|one\ntwo\nthree	Vjd
+three	n	0,0	-	one\ntwo	1
+|one\ntwo\nthree	Vjy
+one\ntwo\nthree	n	0,0	-	one\ntwo	1
+one\n|two\nthree	Vky
+one\ntwo\nthree	n	0,0	-	one\ntwo	1
+|one\ntwo\nthree	VjcX<Esc>
+X\nthree	n	0,0	-	one\ntwo	1
+|one\ntwo	Vjx
+	n	0,0	-	one\ntwo	1
+|one\ntwo\nthree	Vj>
+    one\n    two\nthree	n	0,0	-		0
+|one\ntwo\nthree	Vj2>
+        one\n        two\nthree	n	0,0	-		0
+|one\ntwo\nthree	VjJ
+one two\nthree	n	0,3	-		0
+|one\ntwo\nthree	vjJ
+one two\nthree	n	0,3	-		0
+|one\ntwo	vjd
+wo	n	0,0	-	one\nt	0
+o|ne\ntwo	vjd
+oo	n	0,1	-	ne\ntw	0
+|hello world	vlo
+hello world	v	0,0	0,1		0
+|hello world	vllohd
+lo world	n	0,0	-	hel	0
+|hello	vv
+hello	n	0,0	-		0
+|hello	vV
+hello	V	0,0	0,0		0
+|hello	Vv
+hello	v	0,0	0,0		0
+|hello	v<Esc>
+hello	n	0,0	-		0
+|hello world	vee<Esc>
+hello world	n	0,10	-		0
+|one\ntwo	vj<Esc>
+one\ntwo	n	1,0	-		0
+hello w|orld foo	viw
+hello world foo	v	0,10	0,6		0
+hello w|orld foo	vaw
+hello world foo	v	0,11	0,6		0
+foo(a, |b)	vi(
+foo(a, b)	v	0,7	0,4		0
+foo(a, |b)	va(d
+foo	n	0,2	-	(a, b)	0
+say "he|llo"	vi"d
+say ""	n	0,5	-	hello	0
+one\n|two\n\nthree	vip
+one\ntwo\n\nthree	V	1,0	0,0		0
+one\n|two\n\nthree	vipd
+\nthree	n	0,0	-	one\ntwo	1
+|hello world	vey$p
+hello worldhello	n	0,15	-	hello	0
+|one two	yiwwvep
+one one	n	0,6	-	two	0
+|one\ntwo	yyjvlp
+one\n\none\no	n	2,0	-	tw	0
+|hello world	velgv
+hello world	v	0,5	0,0		0
+|hello world	vly<Esc>gv
+hello world	v	0,1	0,0	he	0
+|a1 b2	vjD
+	n	0,0	-	a1 b2	1
+|ab\ncd\nef	vjX
+ef	n	0,0	-	ab\ncd	1
+|abc\nabcdef	v$j
+abc\nabcdef	v	1,6	0,0		0
+|abcdef\nab	vej
+abcdef\nab	v	1,2	0,0		0
+|one\ntwo\nthree	Vjjk
+one\ntwo\nthree	V	1,0	0,0		0
+|x 7 y	<C-a>
+x 8 y	n	0,2	-		0
+|x 7 y	5<C-a>
+x 12 y	n	0,3	-		0
+|x 7 y	<C-x>
+x 6 y	n	0,2	-		0
+|x 0 y	<C-x>
+x -1 y	n	0,3	-		0
+|x -3 y	<C-a>
+x -2 y	n	0,3	-		0
+|x -3 y	5<C-a>
+x 2 y	n	0,2	-		0
+x 1|9 y	<C-a>
+x 20 y	n	0,3	-		0
+|x 0xff y	<C-a>
+x 0x100 y	n	0,6	-		0
+|no number	<C-a>
+no number	n	0,0	-		0
+|9	<C-a>
+10	n	0,1	-		0
+|hello	2d3l
+	n	0,0	-	hello	0
+|a b c d e f g	2d2w
+e f g	n	0,0	-	a b c d 	0
+|hello	<Esc>
+hello	n	0,0	-		0
+|hello	d<Esc>x
+ello	n	0,0	-	h	0
+|foo bar\nbaz	3w
+foo bar\nbaz	n	1,2	-		0
+|foo bar\nbaz	4w
+foo bar\nbaz	n	1,2	-		0
+foo |bar\nbaz	d3w
+foo 	n	0,3	-	bar\nbaz	0
+|a.b.c	5w
+a.b.c	n	0,4	-		0
+|a.b.c	d5w
+	n	0,0	-	a.b.c	0
+|x = foo->bar;	3w
+x = foo->bar;	n	0,7	-		0
+|x = foo->bar;	3e
+x = foo->bar;	n	0,8	-		0
+x = foo->bar|;	3b
+x = foo->bar;	n	0,4	-		0
+x = foo->bar|;	3ge
+x = foo->bar;	n	0,6	-		0
+|héllo wörld	w
+héllo wörld	n	0,7	-		0
+|héllo wörld	e
+héllo wörld	n	0,5	-		0
+héllo |wörld	dw
+héllo 	n	0,6	-	wörld	0
+|日本語 text	w
+日本語 text	n	0,10	-		0
+|  \n  \nfoo	w
+  \n  \nfoo	n	2,0	-		0
+|  \n  \nfoo	dw
+\n  \nfoo	n	0,0	-	  	0
+foo\n|\nbar	w
+foo\n\nbar	n	2,0	-		0
+foo\n|\nbar	b
+foo\n\nbar	n	0,0	-		0
+foo\n|\nbar	e
+foo\n\nbar	n	2,2	-		0
+foo\n|\nbar	ge
+foo\n\nbar	n	0,2	-		0
+|one two\n\n\nthree	3w
+one two\n\n\nthree	n	2,0	-		0
+|one\ntwo	cwX<Esc>
+X\ntwo	n	0,0	-	one	0
+one tw|o\nthree	cwX<Esc>
+one twX\nthree	n	0,6	-	o	0
+one |two   \nthree	cwX<Esc>
+one X   \nthree	n	0,4	-	two	0
+|one  two	c2wX<Esc>
+X	n	0,0	-	one  two	0
+|one\n  two\n\nthree	d}
+\nthree	n	0,0	-	one\n  two	1
+one\n  |two\n\nthree	d{
+two\n\nthree	n	0,0	-	one\n  	0
+  |one\ntwo\n\nthree	d}
+\nthree	n	0,0	-	  one\ntwo	1
+|one\ntwo	d}
+	n	0,0	-	one\ntwo	1
+one\ntw|o	d{
+o	n	0,0	-	one\ntw	0
+|a\nb\nc\nd	2dj
+d	n	0,0	-	a\nb\nc	1
+|a\nb\nc\nd	d2j
+d	n	0,0	-	a\nb\nc	1
+|a\nb\nc\nd	3dd.
+d	n	0,0	-	a\nb\nc	1
+|a b c d e f	d2w.
+e f	n	0,0	-	c d 	0
+|a b c d e f	2dw3.
+f	n	0,0	-	c d e 	0
+|a b c d e f	cwX<Esc>w.w.
+X X X d e f	n	0,4	-	c	0
+|one\ntwo\nthree\nfour	ddj.
+two\nfour	n	1,0	-	three	1
+|one\ntwo\nthree	ddddu
+two\nthree	n	0,0	-	two	1
+|one\ntwo\nthree	ddddu<C-r>
+three	n	0,0	-	two	1
+|one\ntwo\nthree	dddduu
+one\ntwo\nthree	n	0,0	-	two	1
+|one\ntwo\nthree	dddduuu<C-r><C-r>
+three	n	0,0	-	two	1
+|abc	ix<Esc>iy<Esc>uu
+abc	n	0,0	-		0
+|abc	ix<Esc>iy<Esc>uu<C-r>
+xabc	n	0,0	-		0
+|one two three	dwdw"1p
+three	n	0,0	-	two 	0
+|one\ntwo\nthree	dddd"2p
+three\none	n	1,0	-	two	1
+|one\ntwo\nthree	dddd"1p"2p
+three\ntwo\none	n	2,0	-	two	1
+|one\ntwo\nthree	ddyy"2p
+two\nthree	n	0,0	-	two	1
+|one\ntwo\nthree	yyjdd"0p
+one\nthree\none	n	2,0	-	two	1
+|one\ntwo	yy"_ddp
+two\none	n	1,0	-	one	1
+|hello	"ayl"byll"ap"bp
+hehhllo	n	0,3	-	h	0
+|hello	"Ayl"ap
+hhello	n	0,1	-	h	0
+|one\ntwo	"ayyj"Ayy"ap
+one\ntwo\none\ntwo	n	2,0	-	one\ntwo	1
+|hello world	"ayiww"Aye"aP
+hello helloworldworld	n	0,15	-	helloworld	0
+|one\ntwo	yyjyl"0p
+one\nttwo	n	1,1	-	t	0
+|ab\ncd	ylj3p
+ab\ncaaad	n	1,3	-	a	0
+|ab\ncd	vjy$p
+abab\nc\ncd	n	0,2	-	ab\nc	0
+|ab\ncd	vjyGp
+ab\ncab\ncd	n	1,1	-	ab\nc	0
+|ab\ncd	vjyP
+ab\ncab\ncd	n	0,0	-	ab\nc	0
+|ab\ncd	yj2p
+ab\nab\ncd\nab\ncd\ncd	n	1,0	-	ab\ncd	1
+|ab\ncd	yjgP
+ab\ncd\nab\ncd	n	2,0	-	ab\ncd	1
+|ab\ncd	ywjgP
+ab\nabcd	n	1,2	-	ab	0
+|ab	yl3gp
+aaaab	n	0,4	-	a	0
+|one\ntwo\nthree	jyyggP
+two\none\ntwo\nthree	n	0,0	-	two	1
+|one\ntwo\nthree	Gyyp
+one\ntwo\nthree\nthree	n	3,0	-	three	1
+|one\ntwo\nthree	Gyyggp
+one\nthree\ntwo\nthree	n	1,0	-	three	1
+|a\n\tb\nc	yyjp
+a\n\tb\na\nc	n	2,0	-	a	1
+|hello world	wvlp
+hello rld	n	0,6	-	wo	0
+|hello world	yiwwviwP
+hello hello	n	0,10	-	hello	0
+|one two three	yiwwviwpwviwp
+one one two	n	0,10	-	three	0
+|hello	vd
+ello	n	0,0	-	h	0
+|hello	vc<Esc>
+ello	n	0,0	-	h	0
+|hello\nworld	Vd
+world	n	0,0	-	hello	1
+|hello\nworld	jVd
+hello	n	0,0	-	world	1
+|hello\nworld	jVk>
+    hello\n    world	n	0,0	-		0
+|a\nb\nc\nd	Vjjd
+d	n	0,0	-	a\nb\nc	1
+|a\nb\nc\nd	jVjc<Esc>
+a\n\nd	n	1,0	-	b\nc	1
+|  a\n  b	VjcX<Esc>
+  X	n	0,2	-	  a\n  b	1
+|one\ntwo\nthree	Vjjo
+one\ntwo\nthree	V	0,0	2,0		0
+|one\ntwo\nthree	vjjoy
+one\ntwo\nthree	n	0,0	-	one\ntwo\nt	0
+|hello world	vwy
+hello world	n	0,0	-	hello w	0
+|hello world	vwd
+orld	n	0,0	-	hello w	0
+|hello world	v3ld
+o world	n	0,0	-	hell	0
+|hello world	vt d
+ world	n	0,0	-	hello	0
+|hello world	vf d
+world	n	0,0	-	hello 	0
+hello |world	vF d
+helloorld	n	0,5	-	 w	0
+hello wor|ld	v0d
+d	n	0,0	-	hello worl	0
+hello wor|ld	v^d
+d	n	0,0	-	hello worl	0
+|hello world	v$hd
+	n	0,0	-	hello world	0
+|one\ntwo	vjo$d
+onewo	n	0,3	-	\nt	0
+|aaa bbb ccc	wviwiw
+aaa bbb ccc	v	0,7	0,4		0
+|aaa bbb ccc	vawy
+aaa bbb ccc	n	0,0	-	aaa 	0
+|foo(a(b)c)	fbvi(
+foo(a(b)c)	v	0,6	0,6		0
+|foo(a(b)c)	fbvi(i(
+foo(a(b)c)	v	0,6	0,6		0
+|foo(a, b)	f,va(
+foo(a, b)	v	0,8	0,3		0
+|abc\nde	vj$
+abc\nde	v	1,2	0,0		0
+|abc\nde	vj$d
+	n	0,0	-	abc\nde	0
+|hello	v<Esc>gv
+hello	v	0,0	0,0		0
+|hello world	vellv
+hello world	n	0,6	-		0
+|one\ntwo	VjJu
+one\ntwo	n	0,0	-		0
+|one two	vU.
+One two	n	0,0	-		0
+|hello	R<CR>x<Esc>
+\nxello	n	1,0	-		0
+|hello	2Rab<Esc>
+ababo	n	0,3	-		0
+|hello	Rabcdefg<Esc>
+abcdefg	n	0,6	-		0
+|hello	Rab<Esc>u
+hello	n	0,0	-		0
+|hello	Rab<Esc>.
+aablo	n	0,2	-		0
+|hello world	5~
+HELLO world	n	0,5	-		0
+|hello\nworld	10~
+HELLO\nworld	n	0,4	-		0
+|hello	ylx.
+llo	n	0,0	-	e	0
+|hello	xu.
+ello	n	0,0	-	h	0
+|a\nb	ix<CR>y<Esc>
+x\nya\nb	n	1,0	-		0
+|a\nb	ix<CR>y<Esc>u
+a\nb	n	0,0	-		0
+|a\nb	ix<CR>y<Esc>u<C-r>
+x\nya\nb	n	0,0	-		0
+|foo	A<CR><CR>bar<Esc>
+foo\n\nbar	n	2,2	-		0
+  |foo	A<CR><CR>bar<Esc>
+  foo\n\n  bar	n	2,4	-		0
+  |foo	A<CR><Esc>
+  foo\n	n	1,0	-		0
+  |foo	A<CR>x<BS><Esc>
+  foo\n  	n	1,1	-		0
+  |foo	O<Esc>
+\n  foo	n	0,0	-		0
+  |foo	cc<Esc>
+	n	0,0	-	  foo	1
+  |foo	S<Esc>
+	n	0,0	-	  foo	1
+|foo\nbar	A<Del><Esc>
+foobar	n	0,2	-		0
+|foo bar	A<C-w><C-w><Esc>
+	n	0,0	-		0
+|foo\nbar	jI<C-w><Esc>
+foobar	n	0,2	-		0
+|foo\nbar	jI<BS><Esc>
+foobar	n	0,2	-		0
+|foo.bar	A<C-w><Esc>
+foo.	n	0,3	-		0
+|foo.bar	A<C-w><C-w><Esc>
+foo	n	0,2	-		0
+|foo  	A<C-w><Esc>
+	n	0,0	-		0
+|abc	3ix<CR><Esc>
+x\nx\nx\nabc	n	3,0	-		0
+|abc	2Ax<Esc>.
+abcxxxx	n	0,6	-		0
+|abc	ix<Esc>3.
+xxxxabc	n	0,2	-		0
+|abc	3ix<Esc>.
+xxxxxxabc	n	0,4	-		0
+|a\nb\nc	Ax<Esc>j.j.
+ax\nbx\ncx	n	2,1	-		0
+|a\nb\nc	cwX<Esc>j.
+X\nX\nc	n	1,0	-	b	0
+|ab	a<Esc>
+ab	n	0,0	-		0
+|ab	A<Esc>a<Esc>
+ab	n	0,1	-		0
+|x 1 2	<C-a>w.
+x 2 3	n	0,4	-		0
+|x 9	<C-a>.
+x 11	n	0,3	-		0
+|x 10 y	10<C-x>
+x 0 y	n	0,2	-		0
+|x 5 y	v$<C-a>
+x 6 y	n	0,0	-		0
+|word-9	<C-a>
+word-8	n	0,5	-		0
+|0x0f	<C-a>
+0x10	n	0,3	-		0
+|0xFF	<C-a>
+0x100	n	0,4	-		0
+|007	<C-a>
+008	n	0,2	-		0
+|a\nb	J.
+a b	n	0,1	-		0
+|a\nb\nc\nd	3J.
+a b c d	n	0,5	-		0
+|a	   \n	b	J
+a	n	0,0	-		0
+|a\n    \nb	3J
+a b	n	0,1	-		0
+|a\nb	gJu
+a\nb	n	0,0	-		0
+|foo(|)	%
+foo(|)	n	0,5	-		0
+|foo(\n  bar\n)	%
+foo(\n  bar\n)	n	2,0	-		0
+|foo(\n  bar\n)	d%
+	n	0,0	-	foo(\n  bar\n)	0
+|(a [b] {c})	%
+(a [b] {c})	n	0,10	-		0
+|(a [b] {c})	f]%
+(a [b] {c})	n	0,3	-		0
+|abc	50%
+abc	n	0,0	-		0
+|a\nb\nc\nd	50%
+a\nb\nc\nd	n	1,0	-		0
+|ab cd ef	2|
+ab cd ef	n	0,1	-		0
+|ab cd ef	20|
+ab cd ef	n	0,7	-		0
+|ab cd ef	d4|
+cd ef	n	0,0	-	ab 	0
+|ab\ncd	l<Space><Space>
+ab\ncd	n	1,1	-		0
+|ab\ncd	j<BS><BS>
+ab\ncd	n	0,0	-		0
+|ab\ncd	d<Space><Space>
+b\ncd	n	1,0	-	a	0
+|one two	yeP
+oneone two	n	0,2	-	one	0
+|one two	yePP
+ononeeone two	n	0,4	-	one	0
+|abcde	2f.
+abcde	n	0,0	-		0
+|a.b.c	2f.
+a.b.c	n	0,3	-		0
+|a.b.c	2t.
+a.b.c	n	0,2	-		0
+|a.b.c	t.;
+a.b.c	n	0,2	-		0
+|a.b.c	$T.,
+a.b.c	n	0,4	-		0
+|a.b.c	$2F.
+a.b.c	n	0,1	-		0
+|a.b.c	f.d;
+ac	n	0,1	-	.b.	0
+|a.b.c	d2f.
+c	n	0,0	-	a.b.	0
+|a.b.c	$dF.
+a.bc	n	0,3	-	.	0
+|a.b.c	$dT.
+a.b.c	n	0,4	-		0
+a\n|foo\nbar\nc	d3e
+a	n	0,0	-	foo\nbar\nc	1
+a\n|foo\nbar\nc	2d$
+a\nc	n	1,0	-	foo\nbar	1
+a\n|foo(\nbar)\nc	d%
+a\n\nc	n	1,0	-	foo(\nbar)	0
+a\n|foo\nbar\n\nc	d}
+a\n\nc	n	1,0	-	foo\nbar	1
+a\nfo|o\nbar\nc	dw
+a\nfo\nbar\nc	n	1,1	-	o	0

@@ -1,0 +1,601 @@
+# One case per line: TEXT<TAB>KEYS. `|` marks the cursor; `\n` and `\t` escape.
+# Neovim's answers are cached in golden.txt (see differential.rs).
+
+# Motions
+|hello world	l
+|hello world	3l
+hello worl|d	l
+hello |world	h
+|hello	h
+|hello world foo	w
+|hello world foo	2w
+|foo.bar(baz)	w
+|foo.bar(baz)	3w
+|foo.bar baz	W
+|one\n\ntwo	w
+|one\n\ntwo	2w
+one tw|o	w
+|one\n  two	w
+hello wor|ld	b
+hello |world	b
+one\n\nt|wo	b
+one\n\nt|wo	2b
+foo.bar(ba|z)	B
+foo.bar(ba|z)	b
+|hello world	e
+hell|o world	e
+|foo.bar	e
+|foo.bar baz	E
+|a\n\nbc	e
+hello |world	ge
+hello w|orld	gE
+one\n\n|two	ge
+   |hello	0
+|   hello	^
+|hello world	$
+|ab\ncd\nef	2$
+|abc\nab\nabcd	llj
+|abc\nab\nabcd	lljj
+|abc\na\nabcd	$jj
+abc\nab\na|bcd	k
+|a\nb\nc	5j
+a\nb\n|c	j
+a\nb\n|c	9k
+|a\nb\nc	G
+|a\nb\nc	2G
+a\nb\n|c	gg
+ab|c\n  def\nghi	G
+abc\n  def\ngh|i	gg
+abc\n  def\ngh|i	2gg
+|abc\n  def	+
+abc\n  |def	-
+|abc\n  def	<CR>
+|  abc	_
+|hello world	fo
+|hello world	2fo
+|hello world	to
+hello worl|d	Fo
+hello worl|d	To
+|a,b,c,d	f,;
+|a,b,c,d	f,;;,
+|a,b,c,d	t,;
+|hello	fz
+|one\ntwo\n\nthree\nfour	}
+|one\ntwo\n\nthree\nfour	2}
+one\ntwo\n\nthree\nfo|ur	{
+|one\ntwo	}
+|foo(bar)	%
+foo(ba|r)	%
+foo(bar|)	%
+|if (a) { b[1] }	%
+if (a) |{ b[1] }	%
+|hello world	5|
+|hello world	w0
+|hello world	<Space><Space>
+ab\n|cd	<BS>
+a|b\ncd	<Space><Space>
+|hello  	g_
+|\tab\n\tcd	jl
+|x\n\tab	$j
+|tab\n\tx	llj
+
+# Delete
+|hello world	x
+|hello world	3x
+hell|o	x
+hell|o	5x
+|	x
+hel|lo	X
+|hello	X
+hel|lo	5X
+|hello world	dw
+|hello world	d2w
+|hello world	2dw
+hello |world	dw
+|one\ntwo	dw
+one |two\nthree	dw
+one |two\nthree	d2w
+|  one\ntwo	dw
+one  |   \ntwo	dw
+|foo.bar	dw
+|foo.bar	dW
+hello |world	db
+hello wo|rld	db
+|hello world	de
+|hello world	dE
+hello |world	d$
+hello |world	D
+hello |world\nfoo	2D
+hello |world	d0
+   hello |world	d^
+|one\ntwo\nthree	dd
+one\n|two\nthree	dd
+one\ntwo\n|three	dd
+|one	dd
+|one\ntwo\nthree	2dd
+|one\ntwo\nthree	5dd
+one\n  t|wo\nthree	dd
+|one\ntwo\nthree	dj
+one\n|two\nthree	dk
+one\ntwo\n|three	dj
+|one\ntwo\nthree	dG
+one\n|two\nthree	dgg
+|hello world	dfo
+|hello world	dto
+hello worl|d	dFo
+hello worl|d	dTo
+|one\ntwo\n\nthree	d}
+o|ne\ntwo\n\nthree	d}
+one\ntwo\n\nthr|ee	d{
+|foo(bar)	d%
+|ab\ncd	dl
+a|b\ncd	dl
+a|b	dh
+|ab	dh
+hello |world	dd
+|hello world	d3l
+
+# Change
+|hello world	cwbye<Esc>
+hello |world	cwx<Esc>
+hel|lo world	cwx<Esc>
+|hello world	c2wx<Esc>
+|a  b	cwx<Esc>
+a| b	cwx<Esc>
+|hello world	ceX<Esc>
+hello |world	cbX<Esc>
+hello |world	c$X<Esc>
+hello |world	CX<Esc>
+|one\ntwo	ccX<Esc>
+  |one\ntwo	ccX<Esc>
+  |one\ntwo	cc<Esc>
+|one\ntwo\nthree	2ccX<Esc>
+|one\ntwo	SX<Esc>
+|hello	sX<Esc>
+|hello	3sX<Esc>
+|	sX<Esc>
+|hello world	cfoX<Esc>
+|one\ntwo	cjX<Esc>
+
+# Yank and put
+|hello world	yyp
+|hello world	yyP
+|one\ntwo	yyjp
+|one\ntwo	2yyGp
+|hello world	ywP
+|hello world	yw$p
+hello |world	yb
+hello |world	ybP
+|one\ntwo	yj
+one\n|two	yk
+|hello	y$
+|hello	Y
+he|llo	yl
+|hello world	dwP
+|hello world	dwp
+|hello world	x$p
+|ab	xp
+|hello	yl3p
+|one\ntwo	yy3p
+|one\ntwo	ddp
+one\n|two	ddP
+|one\ntwo\nthree	yjGp
+|hello world	"ayw"ap
+|hello world	"ayw"Ayw"ap
+|one\ntwo	"ayy"byyj"aP
+|hello world	yw"_dw
+|hello world	"_dwP
+|one\ntwo\nthree	dddd"2p
+|one\ntwo\nthree	yyjdd"0p
+|one two	yiwwviwp
+|one\ntwo	yyjVp
+|hello\n  world	yyjp
+|a\nb	yy"_ddp
+hello |world	yiw0P
+|hello	ylgp
+
+# Text objects
+hello w|orld foo	diw
+hello w|orld foo	daw
+hello foo w|orld	daw
+hello |  world	diw
+hello |  world	daw
+|foo.bar baz	diw
+|foo.bar baz	diW
+|one two three	d2aw
+|one two three	d3iw
+say "he|llo" now	di"
+say "he|llo" now	da"
+say |"hello" now	di"
+|say "hello" now	di"
+say 'a|b'	di'
+x = "a" + "|b"	da"
+foo(a, |b)	di(
+foo(a, |b)	da(
+foo(a, |b)	dib
+foo(a, (b|))	di(
+foo(a, (b|))	2di(
+|foo(a)	di(
+x[1|2]	di[
+<a|b>	di<lt>
+fn x() {\n    a|;\n}	di{
+fn x() {\n    a|;\n}	da{
+fn x() {\n    a|;\n}	ci{X<Esc>
+{ a| }	ci{X<Esc>
+one\n|two\n\nthree	dip
+one\n|two\n\nthree	dap
+one\n\n|two	dap
+one\n|\n\ntwo	dip
+one\n|two\n\nthree	yip
+hello w|orld	ciwX<Esc>
+hello w|orld	yiwP
+say "he|llo"	ci"X<Esc>
+
+# Insert
+|hello	iX<Esc>
+hel|lo	aX<Esc>
+hell|o	aX<Esc>
+  hel|lo	IX<Esc>
+he|llo	AX<Esc>
+|	aX<Esc>
+  he|llo	gIX<Esc>
+|hello	oX<Esc>
+|hello	OX<Esc>
+  |hello	oX<Esc>
+  |hello	o<Esc>
+  |hello	oX<CR>Y<Esc>
+  |hello	o<CR>Y<Esc>
+|hello	3iab<Esc>
+|hello	3aab<Esc>
+|hello	3oab<Esc>
+|hello	2Oab<Esc>
+  |hello	2oab<Esc>
+|hello	iab<BS><Esc>
+hel|lo	i<BS><BS><Esc>
+one\n|two	i<BS><Esc>
+|hello	A<CR>world<Esc>
+he|llo	i<CR><Esc>
+  he|llo	i<CR><Esc>
+|hello world	A foo bar<C-w><Esc>
+|hello world	A<C-w><Esc>
+|hello world	Afoo<C-u><Esc>
+  |hello	A<C-u><Esc>
+|ab	i<Tab><Esc>
+a|b	i<Tab><Esc>
+|hello	ix<Left>y<Esc>
+|hello	A<Left><Left><Del><Esc>
+|hello	iab
+|hello	A
+|hello	o
+
+# Replace
+|hello	rx
+|hello	3rx
+hel|lo	5rx
+|hello	r<CR>
+|hello	Rab<Esc>
+hel|lo	Rabcd<Esc>
+|hello	Rab<BS><BS><BS><Esc>
+|hello	~
+|hello	3~
+hell|o	~
+|héllo	3~
+
+# Case operators
+|hello world	gUw
+|hello world	gUU
+|Hello World	g~~
+|Hello World	guu
+hello |world	gUiw
+|Hello World	g~w
+|one\ntwo	gUj
+|hello world	gUgU
+
+# Indent
+|hello	>>
+  |hello	>>
+      |hello	<lt><lt>
+  |hello	<lt><lt>
+|one\ntwo\nthree	3>>
+|one\ntwo	>j
+|one\n\ntwo	>2j
+hel|lo	>>
+    hel|lo	<lt><lt>
+|a\nb	>ip
+
+# Join
+|one\ntwo	J
+|one\n   two	J
+|one \ntwo	J
+|one\n\ntwo	J
+|one\ntwo\nthree	3J
+|one\n)two	J
+|one\n  two	gJ
+|one	J
+|\ntwo	J
+
+# Undo and redo
+|hello world	dwu
+|hello world	dwdwuu
+|hello world	dwu<C-r>
+|one\ntwo\nthree	jddu
+|one\ntwo\nthree	jddkddu
+|hello	iab<Esc>u
+|hello	Aab<Esc>u
+|one\ntwo	oX<Esc>u
+|one\ntwo	jOX<Esc>u
+|hello world	wcwX<Esc>u
+|hello world	xxxu
+|hello world	3xu
+hello |world	xxuu<C-r>
+|one\ntwo\nthree	Gddggu
+|one\ntwo\nthree	ddu<C-r>
+|hello	~~~u
+|a b c	wxwxu
+|one\ntwo	Jux
+
+# Repeat
+|hello world foo	dw.
+|hello world foo	dw2.
+|a\nb\nc\nd	dd.
+|one two	cwX<Esc>w.
+|a b c	x..
+|ab	iX<Esc>.
+|ab	AX<Esc>j.
+|one\ntwo	AX<Esc>j.
+|hello	3x.
+|one\ntwo	>>j.
+|abc	rx.l.
+|one\ntwo	oX<Esc>.
+|a b	ciwX<Esc>w.
+
+# Visual
+|hello world	v
+|hello world	vl
+|hello world	ve
+|hello world	vw
+|hello world	vey
+|hello world	ved
+|hello world	vex
+hello |world	vbd
+|hello world	vecX<Esc>
+|hello world	veU
+|hello world	vU
+|Hello	v$~
+|hello world	verx
+|hello	v$
+|ab\ncd	v$d
+|ab\ncd	v$y
+|one\ntwo\nthree	V
+|one\ntwo\nthree	Vj
+|one\ntwo\nthree	Vjd
+|one\ntwo\nthree	Vjy
+one\n|two\nthree	Vky
+|one\ntwo\nthree	VjcX<Esc>
+|one\ntwo	Vjx
+|one\ntwo\nthree	Vj>
+|one\ntwo\nthree	Vj2>
+|one\ntwo\nthree	VjJ
+|one\ntwo\nthree	vjJ
+|one\ntwo	vjd
+o|ne\ntwo	vjd
+|hello world	vlo
+|hello world	vllohd
+|hello	vv
+|hello	vV
+|hello	Vv
+|hello	v<Esc>
+|hello world	vee<Esc>
+|one\ntwo	vj<Esc>
+hello w|orld foo	viw
+hello w|orld foo	vaw
+foo(a, |b)	vi(
+foo(a, |b)	va(d
+say "he|llo"	vi"d
+one\n|two\n\nthree	vip
+one\n|two\n\nthree	vipd
+|hello world	vey$p
+|one two	yiwwvep
+|one\ntwo	yyjvlp
+|hello world	velgv
+|hello world	vly<Esc>gv
+|a1 b2	vjD
+|ab\ncd\nef	vjX
+|abc\nabcdef	v$j
+|abcdef\nab	vej
+|one\ntwo\nthree	Vjjk
+
+# Counts and misc
+|x 7 y	<C-a>
+|x 7 y	5<C-a>
+|x 7 y	<C-x>
+|x 0 y	<C-x>
+|x -3 y	<C-a>
+|x -3 y	5<C-a>
+x 1|9 y	<C-a>
+|x 0xff y	<C-a>
+|no number	<C-a>
+|9	<C-a>
+|hello	2d3l
+|a b c d e f g	2d2w
+|hello	<Esc>
+|hello	d<Esc>x
+
+
+# Harder cases
+|foo bar\nbaz	3w
+|foo bar\nbaz	4w
+foo |bar\nbaz	d3w
+|a.b.c	5w
+|a.b.c	d5w
+|x = foo->bar;	3w
+|x = foo->bar;	3e
+x = foo->bar|;	3b
+x = foo->bar|;	3ge
+|héllo wörld	w
+|héllo wörld	e
+héllo |wörld	dw
+|日本語 text	w
+|  \n  \nfoo	w
+|  \n  \nfoo	dw
+foo\n|\nbar	w
+foo\n|\nbar	b
+foo\n|\nbar	e
+foo\n|\nbar	ge
+|one two\n\n\nthree	3w
+|one\ntwo	cwX<Esc>
+one tw|o\nthree	cwX<Esc>
+one |two   \nthree	cwX<Esc>
+|one  two	c2wX<Esc>
+|one\n  two\n\nthree	d}
+one\n  |two\n\nthree	d{
+  |one\ntwo\n\nthree	d}
+|one\ntwo	d}
+one\ntw|o	d{
+|a\nb\nc\nd	2dj
+|a\nb\nc\nd	d2j
+|a\nb\nc\nd	3dd.
+|a b c d e f	d2w.
+|a b c d e f	2dw3.
+|a b c d e f	cwX<Esc>w.w.
+|one\ntwo\nthree\nfour	ddj.
+|one\ntwo\nthree	ddddu
+|one\ntwo\nthree	ddddu<C-r>
+|one\ntwo\nthree	dddduu
+|one\ntwo\nthree	dddduuu<C-r><C-r>
+|abc	ix<Esc>iy<Esc>uu
+|abc	ix<Esc>iy<Esc>uu<C-r>
+|one two three	dwdw"1p
+|one\ntwo\nthree	dddd"2p
+|one\ntwo\nthree	dddd"1p"2p
+|one\ntwo\nthree	ddyy"2p
+|one\ntwo\nthree	yyjdd"0p
+|one\ntwo	yy"_ddp
+|hello	"ayl"byll"ap"bp
+|hello	"Ayl"ap
+|one\ntwo	"ayyj"Ayy"ap
+|hello world	"ayiww"Aye"aP
+|one\ntwo	yyjyl"0p
+|ab\ncd	ylj3p
+|ab\ncd	vjy$p
+|ab\ncd	vjyGp
+|ab\ncd	vjyP
+|ab\ncd	yj2p
+|ab\ncd	yjgP
+|ab\ncd	ywjgP
+|ab	yl3gp
+|one\ntwo\nthree	jyyggP
+|one\ntwo\nthree	Gyyp
+|one\ntwo\nthree	Gyyggp
+|a\n\tb\nc	yyjp
+|hello world	wvlp
+|hello world	yiwwviwP
+|one two three	yiwwviwpwviwp
+|hello	vd
+|hello	vc<Esc>
+|hello\nworld	Vd
+|hello\nworld	jVd
+|hello\nworld	jVk>
+|a\nb\nc\nd	Vjjd
+|a\nb\nc\nd	jVjc<Esc>
+|  a\n  b	VjcX<Esc>
+|one\ntwo\nthree	Vjjo
+|one\ntwo\nthree	vjjoy
+|hello world	vwy
+|hello world	vwd
+|hello world	v3ld
+|hello world	vt d
+|hello world	vf d
+hello |world	vF d
+hello wor|ld	v0d
+hello wor|ld	v^d
+|hello world	v$hd
+|one\ntwo	vjo$d
+|aaa bbb ccc	wviwiw
+|aaa bbb ccc	vawy
+|foo(a(b)c)	fbvi(
+|foo(a(b)c)	fbvi(i(
+|foo(a, b)	f,va(
+|abc\nde	vj$
+|abc\nde	vj$d
+|hello	v<Esc>gv
+|hello world	vellv
+|one\ntwo	VjJu
+|one two	vU.
+|hello	R<CR>x<Esc>
+|hello	2Rab<Esc>
+|hello	Rabcdefg<Esc>
+|hello	Rab<Esc>u
+|hello	Rab<Esc>.
+|hello world	5~
+|hello\nworld	10~
+|hello	ylx.
+|hello	xu.
+|a\nb	ix<CR>y<Esc>
+|a\nb	ix<CR>y<Esc>u
+|a\nb	ix<CR>y<Esc>u<C-r>
+|foo	A<CR><CR>bar<Esc>
+  |foo	A<CR><CR>bar<Esc>
+  |foo	A<CR><Esc>
+  |foo	A<CR>x<BS><Esc>
+  |foo	O<Esc>
+  |foo	cc<Esc>
+  |foo	S<Esc>
+|foo\nbar	A<Del><Esc>
+|foo bar	A<C-w><C-w><Esc>
+|foo\nbar	jI<C-w><Esc>
+|foo\nbar	jI<BS><Esc>
+|foo.bar	A<C-w><Esc>
+|foo.bar	A<C-w><C-w><Esc>
+|foo  	A<C-w><Esc>
+|abc	3ix<CR><Esc>
+|abc	2Ax<Esc>.
+|abc	ix<Esc>3.
+|abc	3ix<Esc>.
+|a\nb\nc	Ax<Esc>j.j.
+|a\nb\nc	cwX<Esc>j.
+|ab	a<Esc>
+|ab	A<Esc>a<Esc>
+|x 1 2	<C-a>w.
+|x 9	<C-a>.
+|x 10 y	10<C-x>
+|x 5 y	v$<C-a>
+|word-9	<C-a>
+|0x0f	<C-a>
+|0xFF	<C-a>
+|007	<C-a>
+|a\nb	J.
+|a\nb\nc\nd	3J.
+|a	   \n	b	J
+|a\n    \nb	3J
+|a\nb	gJu
+|foo(|)	%
+|foo(\n  bar\n)	%
+|foo(\n  bar\n)	d%
+|(a [b] {c})	%
+|(a [b] {c})	f]%
+|abc	50%
+|a\nb\nc\nd	50%
+|ab cd ef	2|
+|ab cd ef	20|
+|ab cd ef	d4|
+|ab\ncd	l<Space><Space>
+|ab\ncd	j<BS><BS>
+|ab\ncd	d<Space><Space>
+|one two	yeP
+|one two	yePP
+|abcde	2f.
+|a.b.c	2f.
+|a.b.c	2t.
+|a.b.c	t.;
+|a.b.c	$T.,
+|a.b.c	$2F.
+|a.b.c	f.d;
+|a.b.c	d2f.
+|a.b.c	$dF.
+|a.b.c	$dT.
+a\n|foo\nbar\nc	d3e
+a\n|foo\nbar\nc	2d$
+a\n|foo(\nbar)\nc	d%
+a\n|foo\nbar\n\nc	d}
+a\nfo|o\nbar\nc	dw
