@@ -32,11 +32,9 @@ pub struct VimField {
 /// How the field shows the cursor and selection in each mode.
 #[derive(Clone, Copy, Debug)]
 pub struct Look {
-    /// The Normal-mode block cursor's colour, drawn over the char under the cursor.
+    /// The Normal-mode block cursor's colour, drawn over the char under the cursor. The block
+    /// takes that char's own width from the text layout, so it fits any font.
     pub block: Color,
-    /// The block's width in points: about one character of the field's font (0.6 em for most
-    /// monospace fonts).
-    pub block_width: f32,
     /// Visual mode's selection colour.
     pub selection: Color,
 }
@@ -45,7 +43,6 @@ impl Default for Look {
     fn default() -> Self {
         Look {
             block: Color::WHITE.alpha(0.55),
-            block_width: 8.4,
             selection: Color::WHITE.alpha(0.25),
         }
     }
@@ -113,14 +110,17 @@ impl VimField {
         if (self.edit.anchor, self.edit.focus) != shown {
             // A click moved the caret.
             self.vim.set_cursor(self.edit.focus.min(self.edit.anchor));
+            self.push_to_edit();
         }
     }
 
     /// Where the field's selection should be for the engine's state: the char under the cursor
-    /// in Normal mode (drawn as a block by the caret), the Visual area, or the Insert caret.
+    /// in Normal mode (drawn as a one-char selection, the block), the Visual area, or the
+    /// Insert caret.
     fn shown_selection(&self) -> (usize, usize) {
         let c = self.vim.cursor();
         match self.vim.mode() {
+            Mode::Normal if self.on_char() => (c, next_char(self.vim.text(), c)),
             Mode::Visual | Mode::VisualLine => {
                 let r = self.vim.selection();
                 let anchor = self.vim.anchor().unwrap_or(c);
@@ -193,16 +193,25 @@ impl VimField {
     ) -> El {
         let lens = Rc::new(lens);
         let l2 = lens.clone();
+        let l3 = lens.clone();
         let mode = self.vim.mode();
         let mut e = text_input(&self.edit, style)
             .on_edit(move |s: &mut S| &mut l2(s).edit)
+            // A click moves the field's caret: move the cursor there and show it as a block.
+            .on_input_selection(move |s: &mut S, _| l3(s).pull_from_edit())
             .on_input_key(move |s: &mut S, ev: &KeyEvent, _| lens(s).key(ev));
         e = match mode {
             Mode::Insert | Mode::Replace => e,
+            // On a char the block is a selection of that char, so it sits exactly over the
+            // glyph. A caret, which Rune centres on its position, would hang half a char to
+            // the left. On an empty line or past the end there is no char: a bar instead.
+            Mode::Normal if self.on_char() => e
+                .selection_color(self.look.block)
+                .caret_color(Color::TRANSPARENT),
             Mode::Normal => e
                 .caret_color(self.look.block)
                 .caret_style(CaretStyle {
-                    width: self.block_width(),
+                    width: 2.0,
                     ..CaretStyle::default()
                 })
                 .caret_blink(false),
@@ -213,15 +222,11 @@ impl VimField {
         e
     }
 
-    fn block_width(&self) -> f32 {
-        // On an empty line there's no char to cover: a narrower bar.
+    /// Whether the cursor is on a char of its line (not an empty line or the end of the text).
+    fn on_char(&self) -> bool {
         let c = self.vim.cursor();
         let t = self.vim.text();
-        if next_char(t, c) > line_end(t, c) || c == line_end(t, c) {
-            self.look.block_width * 0.5
-        } else {
-            self.look.block_width
-        }
+        c < line_end(t, c) && next_char(t, c) <= line_end(t, c)
     }
 }
 
