@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["crates/rune-vim", "examples/editor"]
+default-members = ["crates/rune-vim"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+
+# Rune's vendored patches. Cargo does not inherit [patch.crates-io] from a git dependency, so
+# every app that builds Rune repeats them at the same rev as the rune dependency above.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "cfcaf381c7d23ca3bb9e0e2fd07619a270ba9644" }

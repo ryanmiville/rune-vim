@@ -1,0 +1,283 @@
+//! Vim keybindings on a Rune `text_input`: [`VimField`] keeps a [`Vim`] engine and the field's
+//! `TextEdit` in step, and [`VimField::view`] builds the field with its key handler and a block
+//! cursor outside Insert mode.
+
+use std::rc::Rc;
+
+use rune::{CaretStyle, Color, El, KeyEvent, TextEdit, TextStyle, text_input};
+
+use crate::keys::Key;
+use crate::text::{line_end, next_char};
+use crate::vim::{Mode, Vim};
+
+/// A text field's state with Vim keybindings: put one in your app's state and build it with
+/// [`VimField::view`].
+///
+/// ```no_run
+/// use rune::{Cx, El, TextStyle};
+/// use rune_vim::VimField;
+///
+/// struct App { note: VimField }
+///
+/// fn view(s: &App, _: &mut Cx<App>) -> El {
+///     s.note.view(TextStyle::new(14.0, 400.0).mono(), |s: &mut App| &mut s.note)
+/// }
+/// ```
+pub struct VimField {
+    vim: Vim,
+    edit: TextEdit,
+    look: Look,
+}
+
+/// How the field shows the cursor and selection in each mode.
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    /// The Normal-mode block cursor's colour, drawn over the char under the cursor.
+    pub block: Color,
+    /// The block's width in points: about one character of the field's font (0.6 em for most
+    /// monospace fonts).
+    pub block_width: f32,
+    /// Visual mode's selection colour.
+    pub selection: Color,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look {
+            block: Color::WHITE.alpha(0.55),
+            block_width: 8.4,
+            selection: Color::WHITE.alpha(0.25),
+        }
+    }
+}
+
+impl VimField {
+    pub fn new(text: impl Into<String>) -> VimField {
+        let text = text.into();
+        let mut f = VimField {
+            vim: Vim::new(text.clone()),
+            edit: TextEdit::new(text),
+            look: Look::default(),
+        };
+        f.push_to_edit();
+        f
+    }
+
+    pub fn with_look(mut self, look: Look) -> Self {
+        self.look = look;
+        self
+    }
+
+    pub fn vim(&self) -> &Vim {
+        &self.vim
+    }
+
+    /// The engine, for settings (`vim_mut().options`) or for feeding it keys yourself. Call
+    /// [`VimField::sync`] after changing its text or cursor.
+    pub fn vim_mut(&mut self) -> &mut Vim {
+        &mut self.vim
+    }
+
+    pub fn edit(&self) -> &TextEdit {
+        &self.edit
+    }
+
+    pub fn text(&self) -> &str {
+        self.vim.text()
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.vim.mode()
+    }
+
+    /// Replaces the text from the app.
+    pub fn set_text(&mut self, text: impl Into<String>) {
+        self.vim.set_text(text);
+        self.push_to_edit();
+    }
+
+    /// Shows the engine's text, cursor and selection in the field.
+    pub fn sync(&mut self) {
+        self.push_to_edit();
+    }
+
+    /// Takes in what changed in the field without a key (a click, a paste from the menu, an
+    /// input method's text).
+    fn pull_from_edit(&mut self) {
+        if self.edit.text != self.vim.text() {
+            self.vim.set_text(self.edit.text.clone());
+            self.vim.set_cursor(self.edit.focus);
+            return;
+        }
+        let shown = self.shown_selection();
+        if (self.edit.anchor, self.edit.focus) != shown {
+            // A click moved the caret.
+            self.vim.set_cursor(self.edit.focus.min(self.edit.anchor));
+        }
+    }
+
+    /// Where the field's selection should be for the engine's state: the char under the cursor
+    /// in Normal mode (drawn as a block by the caret), the Visual area, or the Insert caret.
+    fn shown_selection(&self) -> (usize, usize) {
+        let c = self.vim.cursor();
+        match self.vim.mode() {
+            Mode::Visual | Mode::VisualLine => {
+                let r = self.vim.selection();
+                let anchor = self.vim.anchor().unwrap_or(c);
+                if anchor <= c {
+                    (r.start, r.end)
+                } else {
+                    (r.end, r.start)
+                }
+            }
+            _ => (c, c),
+        }
+    }
+
+    fn push_to_edit(&mut self) {
+        let new = self.vim.text();
+        if self.edit.text != new {
+            // Replace only what changed, so the field keeps its marks and layout elsewhere.
+            let old = self.edit.text.as_str();
+            let mut a = old
+                .bytes()
+                .zip(new.bytes())
+                .take_while(|(x, y)| x == y)
+                .count();
+            while !new.is_char_boundary(a) || !old.is_char_boundary(a) {
+                a -= 1;
+            }
+            let max_tail = old.len().min(new.len()) - a;
+            let mut t = old
+                .bytes()
+                .rev()
+                .zip(new.bytes().rev())
+                .take(max_tail)
+                .take_while(|(x, y)| x == y)
+                .count();
+            while !new.is_char_boundary(new.len() - t) || !old.is_char_boundary(old.len() - t) {
+                t -= 1;
+            }
+            let (old_end, mid) = (old.len() - t, new[a..new.len() - t].to_owned());
+            self.edit.set_selection(a, old_end);
+            self.edit.insert(&mid);
+        }
+        let (anchor, focus) = self.shown_selection();
+        self.edit.set_selection(anchor, focus);
+    }
+
+    /// Handles a key for the focused field. Returns true when the key is used, so the field
+    /// doesn't also type it. Outside Insert mode every typing key is used, so none reach the
+    /// field; Tab and the platform's shortcut chords (⌘C, ⌘V) pass through.
+    pub fn key(&mut self, ev: &KeyEvent) -> bool {
+        self.pull_from_edit();
+        let typing = self.vim.mode().is_typing();
+        let keys = convert(ev);
+        if keys.is_empty() {
+            return !typing && !is_passthrough(ev);
+        }
+        let mut used = false;
+        for k in keys {
+            used |= self.vim.feed(k);
+        }
+        self.push_to_edit();
+        used || (!typing && !is_passthrough(ev))
+    }
+
+    /// The field: a `text_input` showing this state, with the Vim key handler. `lens` finds
+    /// this `VimField` in the app's state.
+    pub fn view<S: 'static>(
+        &self,
+        style: TextStyle,
+        lens: impl for<'a> Fn(&'a mut S) -> &'a mut VimField + 'static,
+    ) -> El {
+        let lens = Rc::new(lens);
+        let l2 = lens.clone();
+        let mode = self.vim.mode();
+        let mut e = text_input(&self.edit, style)
+            .on_edit(move |s: &mut S| &mut l2(s).edit)
+            .on_input_key(move |s: &mut S, ev: &KeyEvent, _| lens(s).key(ev));
+        e = match mode {
+            Mode::Insert | Mode::Replace => e,
+            Mode::Normal => e
+                .caret_color(self.look.block)
+                .caret_style(CaretStyle {
+                    width: self.block_width(),
+                    ..CaretStyle::default()
+                })
+                .caret_blink(false),
+            Mode::Visual | Mode::VisualLine => e
+                .selection_color(self.look.selection)
+                .caret_color(Color::TRANSPARENT),
+        };
+        e
+    }
+
+    fn block_width(&self) -> f32 {
+        // On an empty line there's no char to cover: a narrower bar.
+        let c = self.vim.cursor();
+        let t = self.vim.text();
+        if next_char(t, c) > line_end(t, c) || c == line_end(t, c) {
+            self.look.block_width * 0.5
+        } else {
+            self.look.block_width
+        }
+    }
+}
+
+/// Keys Vim leaves to the app even outside Insert mode.
+fn is_passthrough(ev: &KeyEvent) -> bool {
+    use rune::Key as K;
+    match &ev.key {
+        K::Tab => true,
+        // ⌘ chords on macOS (Ctrl off macOS is Vim's).
+        K::Command(_) => !ev.mods.ctrl,
+        K::Function(_) | K::Modifier { .. } | K::Media(_) => true,
+        _ => false,
+    }
+}
+
+/// A Rune key event as engine keys (a text event can carry several chars).
+fn convert(ev: &KeyEvent) -> Vec<Key> {
+    use rune::Key as K;
+    let ctrl = ev.mods.ctrl;
+    match &ev.key {
+        K::Text(s) => {
+            if ctrl && !ev.mods.alt {
+                return s
+                    .chars()
+                    .next()
+                    .map(|c| vec![ctrl_key(c)])
+                    .unwrap_or_default();
+            }
+            s.chars()
+                .map(|c| match c {
+                    '\u{1b}' => Key::Esc,
+                    '\r' | '\n' => Key::Enter,
+                    '\t' => Key::Tab,
+                    '\u{8}' | '\u{7f}' => Key::Backspace,
+                    c if (c as u32) < 0x20 => Key::Ctrl((b'a' + c as u8 - 1) as char),
+                    c => Key::Char(c),
+                })
+                .collect()
+        }
+        K::Command(c) if ctrl => vec![ctrl_key(*c)],
+        K::Escape => vec![Key::Esc],
+        K::Enter => vec![Key::Enter],
+        K::Backspace => vec![Key::Backspace],
+        K::Delete => vec![Key::Delete],
+        K::Tab => vec![Key::Tab],
+        K::Left => vec![Key::Left],
+        K::Right => vec![Key::Right],
+        K::Up => vec![Key::Up],
+        K::Down => vec![Key::Down],
+        K::Home => vec![Key::Home],
+        K::End => vec![Key::End],
+        _ => Vec::new(),
+    }
+}
+
+fn ctrl_key(c: char) -> Key {
+    let c = c.to_ascii_lowercase();
+    if c == '[' { Key::Esc } else { Key::Ctrl(c) }
+}
