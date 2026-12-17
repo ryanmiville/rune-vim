@@ -27,6 +27,21 @@ pub struct VimField {
     vim: Vim,
     edit: TextEdit,
     look: Look,
+    decor: Option<Decor>,
+    /// Counts changes to the field's text, for [`Decor::made_for`].
+    rev: u64,
+}
+
+/// An app's display transforms for the field ([`VimField::with_decorate`]): concealed ranges,
+/// replacement text, inline marks and line blocks on the `TextEdit`, derived from the engine's
+/// text and cursor. Rerun when the text changes or the cursor leaves its line, so a live
+/// Markdown preview can show the cursor's line as source and the rest rendered.
+pub type Decorate = Rc<dyn Fn(&mut TextEdit, &Vim)>;
+
+struct Decor {
+    decorate: Decorate,
+    /// The text revision and cursor line the transforms were last made for.
+    made_for: Option<(u64, usize)>,
 }
 
 /// How the field shows the cursor and selection in each mode.
@@ -55,6 +70,8 @@ impl VimField {
             vim: Vim::new(text.clone()),
             edit: TextEdit::new(text),
             look: Look::default(),
+            decor: None,
+            rev: 0,
         };
         f.push_to_edit();
         f
@@ -63,6 +80,22 @@ impl VimField {
     pub fn with_look(mut self, look: Look) -> Self {
         self.look = look;
         self
+    }
+
+    /// Display transforms: `decorate` runs after every change to the text, and whenever the
+    /// cursor moves to another line.
+    pub fn with_decorate(mut self, decorate: impl Fn(&mut TextEdit, &Vim) + 'static) -> Self {
+        self.decor = Some(Decor { decorate: Rc::new(decorate), made_for: None });
+        self.push_to_edit();
+        self
+    }
+
+    /// Runs the decorator again (after a change it depends on outside the text, a theme).
+    pub fn redecorate(&mut self) {
+        if let Some(d) = &mut self.decor {
+            d.made_for = None;
+        }
+        self.push_to_edit();
     }
 
     pub fn vim(&self) -> &Vim {
@@ -102,8 +135,10 @@ impl VimField {
     /// input method's text).
     fn pull_from_edit(&mut self) {
         if self.edit.text != self.vim.text() {
+            self.rev += 1;
             self.vim.set_text(self.edit.text.clone());
             self.vim.set_cursor(self.edit.focus);
+            self.push_to_edit();
             return;
         }
         let shown = self.shown_selection();
@@ -161,9 +196,19 @@ impl VimField {
             let (old_end, mid) = (old.len() - t, new[a..new.len() - t].to_owned());
             self.edit.set_selection(a, old_end);
             self.edit.insert(&mid);
+            self.rev += 1;
         }
         let (anchor, focus) = self.shown_selection();
         self.edit.set_selection(anchor, focus);
+        if let Some(d) = &mut self.decor {
+            let key = (self.rev, self.vim.line_col().0);
+            if d.made_for != Some(key) {
+                d.made_for = Some(key);
+                (d.decorate)(&mut self.edit, &self.vim);
+                // The transforms may have snapped the caret (off a concealed range): put it back.
+                self.edit.set_selection(anchor, focus);
+            }
+        }
     }
 
     /// Handles a key for the focused field. Returns true when the key is used, so the field

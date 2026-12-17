@@ -26,6 +26,10 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
 
 `VimField::vim()` exposes the engine for a status line (`mode()`, `pending()`, `line_col()`).
 `Look` sets the block cursor's colour and the Visual selection colour.
+`VimField::with_decorate` gives the field display transforms that follow the text and the cursor:
+concealed ranges, replacement text, inline marks and line blocks on Rune's `TextEdit`. It reruns
+when the text changes or the cursor changes line, which is enough for a live Markdown preview
+whose cursor line shows its source (as `ryanmiville/rymi-notes` does).
 
 Rune is a git dependency pinned to one `anomalyco/rune` rev (the same one as
 `ryanmiville/rycast`). An app that uses this crate must pin that same rev, or Cargo builds two
