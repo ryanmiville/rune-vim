@@ -11,6 +11,8 @@ mod text;
 mod vim;
 
 #[cfg(feature = "rune")]
+pub use field::Decorate;
+#[cfg(feature = "rune")]
 pub use field::Look;
 #[cfg(feature = "rune")]
 pub use field::VimField;
