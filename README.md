@@ -27,8 +27,10 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
 `VimField::vim()` exposes the engine for a status line (`mode()`, `pending()`, `line_col()`).
 `Look` sets the block cursor's colour and width and the Visual selection colour.
 
-Rune is a git dependency, so an app that uses this crate needs the same `[patch.crates-io]`
-block as this repository's `Cargo.toml`.
+Rune is a git dependency pinned to one `anomalyco/rune` rev (the same one as
+`ryanmiville/rycast`). An app that uses this crate must pin that same rev, or Cargo builds two
+copies of Rune whose types don't match. Rune vendors its own patched crates at this rev, so no
+`[patch.crates-io]` block is needed.
 
 The engine on its own:
 
