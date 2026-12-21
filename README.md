@@ -56,6 +56,7 @@ assert_eq!(vim.text(), "hello there");
 | Text objects | `iw aw iW aW` `ip ap`, quotes `i" a" i' a' i\` a\``, pairs `i( a( i[ a[ i{ a{ i< a<` and their aliases `b B` |
 | Edits | `x X s S D C Y r J gJ p P gp gP` `~` `<C-a> <C-x>` |
 | Insert | `i a I A gI o O`, `<BS> <Del> <C-w> <C-u> <Tab> <CR>` with autoindent |
+| macOS text-field chords | In Insert: `⌥←/→` by word, `⌥↑/↓` by paragraph, `⌘←/→` line start/end, `⌘↑/↓` text start/end, `⌥⌫ ⌥⌦` delete a word, `⌘⌫` to line start (Ctrl+←/→ by word off macOS). In Normal and Visual the arrows are motions (`b e 0 $ gg G { }`). Notation `<M-Left>`, `<D-Left>`, `<M-BS>`, `<D-BS>` ... |
 | Visual | all operators, `o`, `gv`, `p P`, `r`, `J gJ`, `<C-a> <C-x>`, `iw ap i(` ... to grow the selection |
 | Counts | before commands and motions, `2d3w` style |
 | Repeat | `.` for Normal and Visual changes, with a new count |

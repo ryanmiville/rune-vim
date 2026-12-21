@@ -291,6 +291,9 @@ fn is_passthrough(ev: &KeyEvent) -> bool {
 fn convert(ev: &KeyEvent) -> Vec<Key> {
     use rune::Key as K;
     let ctrl = ev.mods.ctrl;
+    if let Some(k) = text_field_chord(ev) {
+        return vec![k];
+    }
     match &ev.key {
         K::Text(s) => {
             if ctrl && !ev.mods.alt {
@@ -325,6 +328,30 @@ fn convert(ev: &KeyEvent) -> Vec<Key> {
         K::End => vec![Key::End],
         _ => Vec::new(),
     }
+}
+
+/// The text-field chords on arrows and deletes: ⌘ (to the ends) and ⌥ (by word) on macOS, and
+/// Ctrl (by word) elsewhere, where `cmd` comes with `ctrl`. Shift is ignored: Insert mode has
+/// no selection.
+fn text_field_chord(ev: &KeyEvent) -> Option<Key> {
+    use rune::Key as K;
+    let m = ev.mods;
+    let mac_cmd = m.cmd && !m.ctrl;
+    let word = !mac_cmd && (m.alt || (m.ctrl && !cfg!(target_os = "macos")));
+    Some(match (&ev.key, mac_cmd, word) {
+        (K::Left, true, _) => Key::CmdLeft,
+        (K::Right, true, _) => Key::CmdRight,
+        (K::Up, true, _) => Key::CmdUp,
+        (K::Down, true, _) => Key::CmdDown,
+        (K::Backspace, true, _) => Key::CmdBackspace,
+        (K::Left, _, true) => Key::AltLeft,
+        (K::Right, _, true) => Key::AltRight,
+        (K::Up, _, true) if m.alt => Key::AltUp,
+        (K::Down, _, true) if m.alt => Key::AltDown,
+        (K::Backspace, _, true) => Key::AltBackspace,
+        (K::Delete, _, true) => Key::AltDelete,
+        _ => return None,
+    })
 }
 
 fn ctrl_key(c: char) -> Key {

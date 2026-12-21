@@ -125,8 +125,46 @@ impl Vim {
                     self.cursor = pos_at_col(&self.text, start, col, self.options.tabstop, true);
                 }
             }
-            Key::Home => self.cursor = line_start(&self.text, self.cursor),
-            Key::End => self.cursor = line_end(&self.text, self.cursor),
+            Key::Home | Key::CmdLeft => self.cursor = line_start(&self.text, self.cursor),
+            Key::End | Key::CmdRight => self.cursor = line_end(&self.text, self.cursor),
+            // The macOS text-field chords, as NSTextView moves: Option by word or paragraph,
+            // Command to the line's or the text's ends.
+            Key::AltLeft => self.cursor = mac_word_back(&self.text, self.cursor),
+            Key::AltRight => self.cursor = mac_word_fwd(&self.text, self.cursor),
+            Key::AltUp => {
+                let ls = line_start(&self.text, self.cursor);
+                self.cursor = if self.cursor > ls || ls == 0 {
+                    ls
+                } else {
+                    line_start(&self.text, ls - 1)
+                };
+            }
+            Key::AltDown => {
+                let le = line_end(&self.text, self.cursor);
+                self.cursor = if self.cursor < le || le == self.text.len() {
+                    le
+                } else {
+                    line_end(&self.text, le + 1)
+                };
+            }
+            Key::CmdUp => self.cursor = 0,
+            Key::CmdDown => self.cursor = self.text.len(),
+            Key::AltBackspace => {
+                let to = mac_word_back(&self.text, self.cursor);
+                self.delete_back_to(to, replace);
+            }
+            Key::CmdBackspace => {
+                let ls = line_start(&self.text, self.cursor);
+                // At the start of a line, ⌘⌫ joins it to the line above, as ⌫ does.
+                let to = if self.cursor == ls { prev_char(&self.text, ls) } else { ls };
+                self.delete_back_to(to, replace);
+            }
+            Key::AltDelete => {
+                if !replace {
+                    let to = mac_word_fwd(&self.text, self.cursor);
+                    self.replace(self.cursor..to, "");
+                }
+            }
             _ => return false,
         }
         true
@@ -229,6 +267,27 @@ impl Vim {
             && s.start > p
         {
             s.start = p;
+        }
+    }
+
+    /// Deletes back to `to`, as that many ⌫ would (in Replace mode they restore what was
+    /// typed over), in one change.
+    fn delete_back_to(&mut self, to: usize, replace: bool) {
+        if replace {
+            while self.cursor > to {
+                self.backspace(true);
+            }
+            return;
+        }
+        if to >= self.cursor {
+            return;
+        }
+        self.replace(to..self.cursor, "");
+        self.cursor = to;
+        if let Some(s) = &mut self.insert
+            && s.start > to
+        {
+            s.start = to;
         }
     }
 
