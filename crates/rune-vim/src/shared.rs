@@ -1,4 +1,4 @@
-//! The one keymap file every app using rune-vim reads: `~/.config/rune-vim/vimrc`. A mapping
+//! The one config file every app using rune-vim reads: `~/.config/rune-vim/config.toml`. A mapping
 //! written there works in all of them, and an edit to it is picked up while they run.
 
 use std::cell::RefCell;
@@ -9,15 +9,15 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::keymap::{Keymap, Problem};
 
 /// Names another file to read instead (`/dev/null` for no mappings).
-pub const VIMRC_ENV: &str = "RUNE_VIM_VIMRC";
+pub const CONFIG_ENV: &str = "RUNE_VIM_CONFIG";
 
-/// The shared file: `$RUNE_VIM_VIMRC`, or `rune-vim/vimrc` in `$XDG_CONFIG_HOME` or
+/// The shared file: `$RUNE_VIM_CONFIG`, or `rune-vim/config.toml` in `$XDG_CONFIG_HOME` or
 /// `~/.config` (on macOS too, where Neovim's config is).
-pub fn vimrc_path() -> Option<PathBuf> {
+pub fn config_path() -> Option<PathBuf> {
     let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    var(VIMRC_ENV).or_else(|| {
+    var(CONFIG_ENV).or_else(|| {
         let config = var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config")))?;
-        Some(config.join("rune-vim").join("vimrc"))
+        Some(config.join("rune-vim").join("config.toml"))
     })
 }
 
@@ -33,7 +33,7 @@ pub struct Shared {
 
 /// Reads the shared file now. No file means no mappings.
 pub fn read_shared() -> Shared {
-    let Some(path) = vimrc_path() else {
+    let Some(path) = config_path() else {
         return Shared::default();
     };
     let (exists, source, unread) = match std::fs::read_to_string(&path) {
@@ -70,7 +70,7 @@ pub(crate) fn shared_keymap() -> Rc<Keymap> {
         {
             return c.keymap.clone();
         }
-        let stamp = vimrc_path()
+        let stamp = config_path()
             .and_then(|p| std::fs::metadata(p).ok())
             .and_then(|m| Some((m.modified().ok()?, m.len())));
         match cache {

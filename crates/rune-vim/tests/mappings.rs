@@ -8,7 +8,7 @@ mod nvim;
 use nvim::Nvim;
 use rune_vim::{Key, Keymap, Mode, Vim};
 
-/// Mappings, text and result (`|` marks the cursor), keys, and the mode they end in.
+/// Mappings (as Vim commands, for Neovim), text and result (`|` marks the cursor), keys, and the mode they end in.
 const CASES: &[(&str, &str, &str, &str, &str)] = &[
     ("map gl $", "|one two", "gl", "one tw|o", "n"),
     ("map gl $", "|one two three", "wdgl", "one| ", "n"),
@@ -59,9 +59,29 @@ fn split(marked: &str) -> (String, usize) {
     (marked.replacen('|', "", 1), marked.find('|').unwrap())
 }
 
+/// Vim's `map` lines as the TOML that says the same.
+fn toml(maps: &str) -> String {
+    let mut out = String::new();
+    for line in maps.lines() {
+        let mut words = line.splitn(3, ' ');
+        let command = words.next().unwrap().replace("nore", "");
+        let modes = match command.as_str() {
+            "map" => "",
+            "nmap" => "modes = \"normal\"\n",
+            "xmap" => "modes = [\"visual\"]\n",
+            "omap" => "modes = [\"operator\"]\n",
+            "imap" => "modes = [\"insert\"]\n",
+            other => panic!("{other}"),
+        };
+        let (from, to) = (words.next().unwrap(), words.next().unwrap());
+        out += &format!("[[keys]]\n{modes}'{from}' = '{to}'\n");
+    }
+    out
+}
+
 fn engine(maps: &str, text: &str, keys: &str) -> (String, String) {
     let (text, cursor) = split(text);
-    let (keymap, problems) = Keymap::parse(maps);
+    let (keymap, problems) = Keymap::parse(&toml(maps));
     assert_eq!(problems, [], "{maps}");
     let mut vim = Vim::new(text);
     vim.set_cursor(cursor);
@@ -113,26 +133,72 @@ fn mappings() {
 }
 
 #[test]
-fn vimrc_lines() {
-    let (map, problems) = Keymap::parse(
-        "\" comment\n\nmap gl $\nnnoremap <silent> gh ^\nset number\nnmap x\nnmap <F5> dd\nnmap Q :w<CR>\nnmap < <<\nnmap gl 0\n",
-    );
-    let shown: Vec<_> = map
+fn config_file() {
+    let source = r#"# comment
+theme = "dark"
+[[keys]]
+gl = "$"
+"<" = '<<'
+g.x = "x"
+"<F5>" = "dd"
+Q = ":w<CR>"
+gq = 3
+gz = ""
+
+[[keys]]
+modes = ["normal", "visual"]
+"<C-e>" = '"_dd'
+gl = "0"
+[[keys]]
+modes = ["normal", "vusual"]
+x = "y"
+[[keys]]
+modes = "insert"
+jk = "<Esc>"
+jj = <Esc>
+kj = "<Esc>"
+"#;
+    let (map, problems) = Keymap::parse(source);
+    let mut shown: Vec<_> = map
         .mappings()
         .iter()
-        .map(|m| format!("{} {} {}", m.modes, rune_vim::notation(&m.from), rune_vim::notation(&m.to)))
+        .map(|m| format!("{}: {} {}", m.modes, rune_vim::notation(&m.from), rune_vim::notation(&m.to)))
         .collect();
+    shown.sort();
+    let text: Vec<_> = problems.iter().map(ToString::to_string).collect();
     assert_eq!(
         shown,
-        ["Visual, Operator-pending gl $", "Normal gh ^", "Normal <lt> <lt><lt>", "Normal gl 0"]
+        [
+            "Insert: jk <Esc>",
+            "Insert: kj <Esc>",
+            "Normal, Visual, Operator-pending: <lt> <lt><lt>",
+            "Normal, Visual: <C-e> \"_dd",
+            "Normal, Visual: gl 0",
+            "Operator-pending: gl $",
+        ],
+        "{text:#?}"
     );
-    assert_eq!(problems.iter().map(|p| p.line).collect::<Vec<_>>(), [5, 6, 7, 8]);
+    let lines: Vec<_> = problems.iter().map(|p| p.line).collect();
+    assert_eq!(lines, [2, 6, 7, 8, 9, 10, 17, 22], "{text:#?}");
+    println!("{text:#?}");
+    // A broken header doesn't put its keys in the block above, nor do broken modes.
+    for broken in ["[[keys]", "[[keys]]\nmodes = [normal]", "[[keys]]\nmodes = [\"normal\""] {
+        let (map, problems) = Keymap::parse(&format!(
+            "[[keys]]\nmodes = \"insert\"\njk = \"<Esc>\"\n{broken}\ngl = \"$\"\n[[keys]]\ngh = \"^\"\n"
+        ));
+        let from: Vec<_> = map.mappings().iter().map(|m| rune_vim::notation(&m.from)).collect();
+        assert!(!problems.is_empty() && !from.contains(&"gl".to_owned()), "{broken}: {from:?} {problems:?}");
+        println!("{broken:?}: {from:?} {problems:?}");
+    }
+    for shape in ["[keys]\ngl = \"$\"", "keys = [3]"] {
+        assert_eq!(Keymap::parse(shape).1.len(), 1, "{shape}");
+    }
 }
 
 /// Keys that wait on a mapping are in effect meanwhile, and settling keeps them.
 #[test]
 fn settle() {
-    let (keymap, _) = Keymap::parse("imap jk <Esc>\nmap gl $");
+    let (keymap, _) = Keymap::parse(&toml("imap jk <Esc>\nmap gl $"));
     let mut vim = Vim::new("abc");
     vim.set_keymap(keymap);
     vim.feed_all(&Key::parse("ij"));
