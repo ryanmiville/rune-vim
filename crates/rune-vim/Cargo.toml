@@ -11,6 +11,7 @@ rune = ["dep:rune"]
 
 [dependencies]
 rune = { workspace = true, optional = true }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "std"] }
 
 [dev-dependencies]
 rmpv = "1"

@@ -44,7 +44,7 @@ pub struct VimField {
 
 /// Where the field's key mappings come from.
 enum Mappings {
-    /// The file every rune-vim app shares ([`crate::vimrc_path`]), followed as it changes.
+    /// The file every rune-vim app shares ([`crate::config_path`]), followed as it changes.
     Shared,
     /// The app's own ([`VimField::with_keymap`]).
     Own,
@@ -116,7 +116,7 @@ impl VimField {
         self
     }
 
-    /// The app's own key mappings, in place of the user's shared ones ([`crate::vimrc_path`]),
+    /// The app's own key mappings, in place of the user's shared ones ([`crate::config_path`]),
     /// which a field uses otherwise. `Keymap::default()` is none at all.
     pub fn with_keymap(mut self, keymap: Keymap) -> Self {
         self.mappings = Mappings::Own;

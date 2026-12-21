@@ -52,34 +52,48 @@ assert_eq!(vim.text(), "hello there");
 
 ## Your own keys
 
-Mappings go in one file, `~/.config/rune-vim/vimrc`, and work in every app that uses `VimField`.
-It is written like a vimrc:
+Mappings go in one file, `~/.config/rune-vim/config.toml`, and work in every app that uses
+`VimField`:
 
-```vim
-" gl and gh for the ends of the line, also after an operator (dgl) and in Visual mode
-map gl $
-map gh ^
-" Leave Insert mode
-imap jk <Esc>
-" Only in Normal mode; delete a line without yanking it
-nmap <Space>d "_dd
+```toml
+# Ends of the line: in Normal and Visual mode, and after an operator (dgl)
+[[keys]]
+gl = "$"
+gh = "^"
+
+# Leave Insert mode
+[[keys]]
+modes = ["insert"]
+jk = "<Esc>"
+
+# Delete without yanking
+[[keys]]
+modes = ["normal", "visual"]
+"<Space>d" = '"_d'
 ```
 
-| Command | Where it works |
-|---|---|
-| `map` | Normal, Visual, and after an operator |
-| `nmap` / `xmap` (or `vmap`) / `omap` | only Normal / Visual / after an operator |
-| `imap` (or `map!`) | Insert and Replace |
+Each `[[keys]]` block is for the `modes` it lists, in any combination, as a block of Zed's keymap is
+for its context:
 
-- The right side always means the built-in keys, as with Vim's `noremap`. The `noremap` spellings
-  (`nnoremap` ...) work too and mean the same. `<Nop>` turns a key off.
+| Mode | When | Zed's context |
+|---|---|---|
+| `normal` | Normal mode | `vim_mode == normal` |
+| `visual` | Visual and Visual Line | `vim_mode == visual` |
+| `operator` | after an operator, where its motion goes (`d` then `gl`) | `vim_mode == operator` |
+| `insert` | Insert and Replace | `vim_mode == insert` |
+| no `modes` line | `normal`, `visual` and `operator`: right for motions | `VimControl` |
+
+- Keys are written as in Vim (`<Esc>`, `<CR>`, `<Space>`, `<C-d>`). TOML wants quotes around a key
+  that has more than letters, digits, `-` and `_`. Single quotes take everything as it is, which suits
+  `'"_dd'`.
+- The right side always means the built-in keys, never another mapping (Vim's `noremap`), so keys
+  can swap. `"<Nop>"` turns a key off. A later block wins over an earlier one.
 - Edits apply within half a second of typing, with no restart. A line that can't be used is
   skipped and printed to stderr; `rune_vim::read_shared()` gives an app the mappings and the
   problems to show.
 - Keys that begin a mapping act at once and are taken back if the mapping completes, so `j` has no
-  lag with `imap jk <Esc>`. The rest of a mapping must follow within a second (Vim's `timeoutlen`).
-- `$XDG_CONFIG_HOME` is respected, and `RUNE_VIM_VIMRC` names another file (`/dev/null` for none).
-- Only mappings are read: no `set`, `let`, `<leader>`, `<expr>` or `:` commands.
+  lag with `jk = "<Esc>"`. The rest of a mapping must follow within a second (Vim's `timeoutlen`).
+- `$XDG_CONFIG_HOME` is respected, and `RUNE_VIM_CONFIG` names another file (`/dev/null` for none).
 
 An app gets this for free. `VimField::with_keymap` gives a field its own mappings instead. Feed
 keys from outside with `VimField::feed`, which applies them too. The engine alone reads no file:
