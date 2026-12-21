@@ -1,7 +1,9 @@
 //! Where each motion lands, and whether an operator over it is exclusive, inclusive or linewise.
 
 use crate::parse::Motion;
+use crate::search;
 use crate::text::*;
+use crate::view::ViewRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -20,7 +22,7 @@ pub struct Landing {
 }
 
 /// What a motion needs besides the text and the cursor.
-pub struct Ctx {
+pub struct Ctx<'a> {
     pub want: usize,
     pub tabstop: usize,
     /// The last `f`/`F`/`t`/`T` (char, forward, till), for `;` and `,`.
@@ -30,6 +32,32 @@ pub struct Ctx {
     /// Whether the caller is Visual mode (the cursor may then sit on the line end... not in
     /// Vim's default `selection=inclusive`, so this only matters for `$`).
     pub visual: bool,
+    /// The last search, and whether it ignores case.
+    pub search: Option<&'a crate::search::Search>,
+    pub fold: bool,
+    /// Where the mark named by a [`Motion::Mark`] is.
+    pub mark: Option<usize>,
+    /// The view's answer, for the motions over rows on screen; without one they go by lines.
+    pub row: Option<&'a ViewRow>,
+}
+
+/// Where `want` lands on the row `r`, keeping the distance from the row's start, and the column
+/// to aim for from there.
+pub fn on_row(s: &str, cur: usize, r: &ViewRow, cx: &Ctx) -> (usize, usize) {
+    let col = |p| display_col(s, p, cx.tabstop);
+    let base = col(r.row.start);
+    let want = if cx.want == usize::MAX {
+        usize::MAX
+    } else {
+        let from = col(r.from);
+        // The column aimed for is on another row of the line after a plain `j`.
+        base + cx.want.checked_sub(from).unwrap_or_else(|| col(cur).saturating_sub(from))
+    };
+    let mut pos = pos_at_col(s, line_start(s, r.row.start), want, cx.tabstop, cx.visual).max(r.row.start);
+    if pos >= r.row.end && r.row.end < line_end(s, r.row.start) {
+        pos = prev_char(s, r.row.end);
+    }
+    (pos, want)
 }
 
 pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) -> Option<Landing> {
@@ -321,6 +349,58 @@ pub fn motion(s: &str, cur: usize, m: Motion, count: Option<usize>, cx: &Ctx) ->
             }
             ex(pos)
         }
+        SentenceFwd | SentenceBack => {
+            let starts = crate::sentence::starts(s);
+            let mut p = cur;
+            for _ in 0..n {
+                p = if m == SentenceFwd {
+                    starts.iter().find(|&&q| q > p).copied().or_else(|| {
+                        // Past the last sentence is the end of the text.
+                        let end = if cx.for_op { s.len() } else { last_char(s, s.len()) };
+                        (p < end).then_some(end)
+                    })
+                } else {
+                    starts.iter().rev().find(|&&q| q < p).copied().or((p > 0).then_some(0))
+                }?;
+            }
+            ex(p)
+        }
+        Search { fwd } => ex(search::find(s, cur, cx.search?, fwd, n, cx.fold)?),
+        SearchNext { reverse } => {
+            let q = cx.search?;
+            ex(search::find(s, cur, q, q.fwd != reverse, n, cx.fold)?)
+        }
+        SearchWord { fwd, .. } => {
+            let (at, _) = search::word_at(s, cur)?;
+            ex(search::find(s, at, cx.search?, fwd, n, cx.fold)?)
+        }
+        Mark { line: false, .. } => {
+            let p = cx.mark?;
+            ex(if cx.for_op { p } else { clamp_normal(s, p) })
+        }
+        Mark { line: true, .. } => line_to(line_of(s, cx.mark?), &|st| {
+            clamp_normal(s, first_non_blank(s, st))
+        }),
+        ViewLine(_) => {
+            let (pos, _) = on_row(s, cur, cx.row?, cx);
+            Some(Landing { pos, kind: Kind::Linewise, want: None })
+        }
+        RowDown | RowUp => {
+            let Some(r) = cx.row else {
+                let l = motion(s, cur, if m == RowDown { Down } else { Up }, count, cx)?;
+                return Some(Landing { kind: Kind::Exclusive, ..l });
+            };
+            if r.row.start == r.from {
+                return None;
+            }
+            let (pos, want) = on_row(s, cur, r, cx);
+            Some(Landing { pos, kind: Kind::Exclusive, want: Some(want) })
+        }
+        RowStart => ex(cx.row.map_or(line_start(s, cur), |r| r.row.start)),
+        RowEnd => match cx.row {
+            Some(r) if r.row.end < line_end(s, cur) => incl(prev_char(s, r.row.end)),
+            _ => motion(s, cur, LineEnd, count, cx),
+        },
         MatchPair => {
             if count.is_some() {
                 // `N%` goes to N percent of the file: whole lines.

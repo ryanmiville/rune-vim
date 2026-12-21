@@ -20,6 +20,8 @@ pub enum Key {
     Down,
     Home,
     End,
+    PageUp,
+    PageDown,
     /// The macOS text-field chords, written as MacVim does (`<M-…>` Option, `<D-…>` Command).
     /// Option+arrow moves by word (`<M-Left>`, `<M-Right>`) or paragraph (`<M-Up>`,
     /// `<M-Down>`); Command+arrow to the line's ends (`<D-Left>`, `<D-Right>`) or the text's
@@ -41,7 +43,7 @@ pub enum Key {
 
 impl Key {
     /// Parses Vim key notation: plain characters, plus `<Esc>`, `<CR>`, `<BS>`, `<Del>`,
-    /// `<Tab>`, `<Left>`, `<Right>`, `<Up>`, `<Down>`, `<Home>`, `<End>`, `<Space>`, `<lt>`
+    /// `<Tab>`, `<Left>`, `<Right>`, `<Up>`, `<Down>`, `<Home>`, `<End>`, `<PageUp>`, `<PageDown>`, `<Space>`, `<lt>`
     /// `<C-x>`, and the macOS chords `<M-Left>` … `<D-BS>` ([`Key::AltLeft`]). An unrecognised `<...>` is taken literally.
     ///
     /// ```
@@ -87,6 +89,8 @@ impl Key {
             "down" => Key::Down,
             "home" => Key::Home,
             "end" => Key::End,
+            "pageup" => Key::PageUp,
+            "pagedown" => Key::PageDown,
             "m-left" | "a-left" => Key::AltLeft,
             "m-right" | "a-right" => Key::AltRight,
             "m-up" | "a-up" => Key::AltUp,
@@ -124,6 +128,8 @@ impl fmt::Display for Key {
             Key::Down => f.write_str("<Down>"),
             Key::Home => f.write_str("<Home>"),
             Key::End => f.write_str("<End>"),
+            Key::PageUp => f.write_str("<PageUp>"),
+            Key::PageDown => f.write_str("<PageDown>"),
             Key::AltLeft => f.write_str("<M-Left>"),
             Key::AltRight => f.write_str("<M-Right>"),
             Key::AltUp => f.write_str("<M-Up>"),

@@ -3,6 +3,7 @@
 //! grammar is plain functions rather than a hand-written state machine.
 
 use crate::keys::Key;
+use crate::view::Place;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -49,7 +50,49 @@ pub enum Motion {
     },
     ParaFwd,
     ParaBack,
+    /// `)` and `(`
+    SentenceFwd,
+    SentenceBack,
     MatchPair,
+    /// `/` and `?`: the text typed is the engine's last search by the time this runs.
+    Search {
+        fwd: bool,
+    },
+    /// `n` and `N`
+    SearchNext {
+        reverse: bool,
+    },
+    /// `*` and `#`, or with `part` `g*` and `g#`: the word under the cursor, whole or not.
+    SearchWord {
+        fwd: bool,
+        part: bool,
+    },
+    /// `` `a ``, or with `line` `'a`.
+    Mark {
+        name: char,
+        line: bool,
+    },
+    /// `H`, `M`, `L`
+    ViewLine(Place),
+    /// `gj` and `gk`: rows on screen, where a wrapped line has several.
+    RowDown,
+    RowUp,
+    /// `g0` and `g$`
+    RowStart,
+    RowEnd,
+}
+
+/// Commands that move the view, the cursor following.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scroll {
+    /// `<C-d>` and `<C-u>`
+    Half { down: bool },
+    /// `<C-f>` and `<C-b>`
+    Page { down: bool },
+    /// `<C-e>` and `<C-y>`
+    Line { down: bool },
+    /// `zt`, `zz`, `zb`; with `indent` (`z<CR>`, `z.`, `z-`) also to the first non-blank.
+    Cursor { at: Place, indent: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +101,7 @@ pub enum Object {
     Quote(char),
     Pair(char, char),
     Paragraph,
+    Sentence,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +139,8 @@ pub enum Insert {
     LineEnd,
     /// `gI`
     Column0,
+    /// `gi`: where Insert mode last ended.
+    Last,
     /// `o`
     Below,
     /// `O`
@@ -104,6 +150,9 @@ pub enum Insert {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Move(Motion),
+    Scroll(Scroll),
+    /// `m`
+    SetMark(char),
     Op {
         op: Operator,
         target: Target,
@@ -246,6 +295,23 @@ fn parse_motion(first: Key, keys: &[Key], i: &mut usize) -> Parse<Motion> {
         Key::Char('}') | Key::AltDown => ParaFwd,
         Key::Char('{') | Key::AltUp => ParaBack,
         Key::Char('%') => MatchPair,
+        Key::Char(')') => SentenceFwd,
+        Key::Char('(') => SentenceBack,
+        Key::Char(c @ ('/' | '?')) => loop {
+            if next!(keys, i) == Key::Enter {
+                break Search { fwd: c == '/' };
+            }
+        },
+        Key::Char('n') => SearchNext { reverse: false },
+        Key::Char('N') => SearchNext { reverse: true },
+        Key::Char(c @ ('*' | '#')) => SearchWord { fwd: c == '*', part: false },
+        Key::Char(c @ ('\'' | '`')) => match next!(keys, i) {
+            Key::Char(name) if name.is_ascii_lowercase() || "'`.^<>".contains(name) => Mark { name, line: c == '\'' },
+            _ => return Invalid,
+        },
+        Key::Char('H') => ViewLine(Place::Top),
+        Key::Char('M') => ViewLine(Place::Middle),
+        Key::Char('L') => ViewLine(Place::Bottom),
         Key::Char(f @ ('f' | 'F' | 't' | 'T')) => match next!(keys, i) {
             Key::Char(c) => Find {
                 c,
@@ -265,9 +331,11 @@ fn parse_motion(first: Key, keys: &[Key], i: &mut usize) -> Parse<Motion> {
             Key::Char('e') => WordEndBack { big: false },
             Key::Char('E') => WordEndBack { big: true },
             Key::Char('_') => LastNonBlank,
-            Key::Char('0') => LineStart,
-            Key::Char('j') => Down,
-            Key::Char('k') => Up,
+            Key::Char('0') | Key::Home => RowStart,
+            Key::Char('$') | Key::End => RowEnd,
+            Key::Char('j') | Key::Down => RowDown,
+            Key::Char('k') | Key::Up => RowUp,
+            Key::Char(c @ ('*' | '#')) => SearchWord { fwd: c == '*', part: true },
             _ => return Invalid,
         },
         _ => return Invalid,
@@ -280,6 +348,7 @@ fn parse_object(keys: &[Key], i: &mut usize) -> Parse<Object> {
         Key::Char('w') => Word { big: false },
         Key::Char('W') => Word { big: true },
         Key::Char('p') => Paragraph,
+        Key::Char('s') => Sentence,
         Key::Char(q @ ('"' | '\'' | '`')) => Quote(q),
         Key::Char('(' | ')' | 'b') => Pair('(', ')'),
         Key::Char('[' | ']') => Pair('[', ']'),
@@ -314,6 +383,46 @@ fn operator_of(first: Key, keys: &[Key], i: &mut usize) -> Parse<Option<Operator
         },
         _ => return Done(None),
     }))
+}
+
+/// `<C-d>` and the other keys that scroll, which Normal and Visual mode share. `None` when
+/// `first` isn't one.
+fn parse_scroll(first: Key, keys: &[Key], i: &mut usize) -> Parse<Option<Scroll>> {
+    use Scroll::*;
+    let place = |at, indent| Cursor { at, indent };
+    Done(Some(match first {
+        Key::Ctrl('d') => Half { down: true },
+        Key::Ctrl('u') => Half { down: false },
+        Key::Ctrl('f') | Key::PageDown => Page { down: true },
+        Key::Ctrl('b') | Key::PageUp => Page { down: false },
+        Key::Ctrl('e') => Line { down: true },
+        Key::Ctrl('y') => Line { down: false },
+        Key::Char('z') => match next!(keys, i) {
+            Key::Char('t') => place(Place::Top, false),
+            Key::Char('z') => place(Place::Middle, false),
+            Key::Char('b') => place(Place::Bottom, false),
+            Key::Enter => place(Place::Top, true),
+            Key::Char('.') => place(Place::Middle, true),
+            Key::Char('-') => place(Place::Bottom, true),
+            _ => return Invalid,
+        },
+        _ => return Done(None),
+    }))
+}
+
+/// Where the text of a `/` or `?` search starts in `keys`, once one is being typed: after a
+/// register, counts and an operator.
+pub fn search_text(keys: &[Key]) -> Option<usize> {
+    let mut i = 0;
+    let Done(_) = parse_register(keys, &mut i) else { return None };
+    parse_count(keys, &mut i);
+    let first = *keys.get(i)?;
+    let mut j = i + 1;
+    if let Done(Some(_)) = operator_of(first, keys, &mut j) {
+        i = if first == Key::Char('g') { j + 1 } else { j };
+        parse_count(keys, &mut i);
+    }
+    matches!(keys.get(i)?, Key::Char('/' | '?')).then_some(i + 1)
 }
 
 /// The key that, typed after `op`, makes it act on whole lines (`dd`, `g~~`, `gUU`).
@@ -395,8 +504,21 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
         }
         Done(None) => i = before,
     }
+    match parse_scroll(first, keys, &mut i) {
+        Done(None) => {}
+        Done(Some(s)) => {
+            let action = Action::Scroll(s);
+            return Done((Command { register, count, action }, i));
+        }
+        More => return More,
+        Invalid => return Invalid,
+    }
     use Action::*;
     let action = match first {
+        Key::Char('m') => match next!(keys, &mut i) {
+            Key::Char(c) if c.is_ascii_lowercase() || "'`".contains(c) => SetMark(c),
+            _ => Cancel,
+        },
         Key::Char('i') => Insert(self::Insert::Before),
         Key::Char('a') => Insert(self::Insert::After),
         Key::Char('I') => Insert(self::Insert::LineStart),
@@ -450,6 +572,10 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
                 i += 1;
                 Reselect
             }
+            Some(Key::Char('i')) => {
+                i += 1;
+                Insert(self::Insert::Last)
+            }
             Some(Key::Char('I')) => {
                 i += 1;
                 Insert(self::Insert::Column0)
@@ -488,6 +614,9 @@ pub fn parse_normal(keys: &[Key]) -> Parse<(Command, usize)> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VisualAction {
     Move(Motion),
+    Scroll(Scroll),
+    /// `m`
+    SetMark(char),
     Object {
         obj: Object,
         inner: bool,
@@ -526,8 +655,18 @@ pub fn parse_visual(keys: &[Key]) -> Parse<(Option<char>, Option<usize>, VisualA
     };
     let count = parse_count(keys, &mut i);
     let first = next!(keys, &mut i);
+    match parse_scroll(first, keys, &mut i) {
+        Done(None) => {}
+        Done(Some(s)) => return Done((register, count, VisualAction::Scroll(s), i)),
+        More => return More,
+        Invalid => return Invalid,
+    }
     use VisualAction::*;
     let action = match first {
+        Key::Char('m') => match next!(keys, &mut i) {
+            Key::Char(c) if c.is_ascii_lowercase() || "'`".contains(c) => SetMark(c),
+            _ => Exit,
+        },
         Key::Char('d' | 'x') | Key::Delete => Op(Operator::Delete),
         Key::Char('c' | 's') => Op(Operator::Change),
         Key::Char('y') => Op(Operator::Yank),

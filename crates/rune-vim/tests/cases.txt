@@ -609,3 +609,133 @@ a\nfo|o\nbar\nc	dw
 |hello world	vllrxw.
 |hello world	vlcab<Esc>w.
 |one two\nthree four	vjdj.
+# Search
+|one two one three one	/one<CR>
+|one two one three one	/one<CR>n
+|one two one three one	2/one<CR>
+|one two one three one	/one<CR>nn
+|one two one three one	?one<CR>
+|one two one three one	?one<CR>n
+|one two one three one	?one<CR>N
+|one two one three one	/two<CR>/<CR>
+|one two one three one	/three<CR>?<CR>
+|one two one three one	d/three<CR>
+|one two one three one	d/one<CR>.
+|one two one three one	dn
+|one two\nthree four\nfive	/four<CR>
+|one two\nthree four\nfive	d/four<CR>
+|one two\nthree four\nfive	y/four<CR>P
+one two\nthree |four\nfive	?two<CR>
+one two\nthree |four\nfive	d?two<CR>
+|one two	/zzz<CR>x
+|one Two two	/two<CR>x
+|one two three	/tx<BS>wo<CR>x
+|one two three	/two<Esc>x
+|one two three	v/three<CR>d
+|one two three	v/two<CR>nd
+|foo foobar foo bar	*
+|foo foobar foo bar	**
+|foo foobar foo bar	g*
+|foo foobar foo bar	#
+foo foobar f|oo bar	#
+foo foobar foo b|ar	g#
+fo|o.bar foo	*
+foo| bar foo bar	*
+|foo foobar foo bar	*N
+|foo foobar foo bar	#n
+|foo foobar foo bar	d*
+|foo foobar foo bar	c*x<Esc>n
+|foo\nbar\nfoo	*x
+|foo\nbar\nfoo	*jn
+|(a) + (b)	*
+|foo foobar foo bar	2*
+# Sentences
+|One two. Three four. Five.	)
+|One two. Three four. Five.	))
+|One two. Three four. Five.	)))
+|One two. Three four. Five.	3)
+One two. Three |four. Five.	(
+One two. Three |four. Five.	((
+One two. |Three four. Five.	(
+|One two! (Three four?) Five.	)
+|One two! (Three four?) Five.	))
+|One 2.5 two. Three.	)
+|One two.\nThree four.\n\nFive six.	)
+|One two.\nThree four.\n\nFive six.	))
+|One two.\nThree four.\n\nFive six.	)))
+|One two.\nThree four.\n\nFive six.	))))
+One two.\nThree four.\n\nFive |six.	(
+One two.\nThree four.\n\nFive |six.	((
+One two.\nThree four.\n\nFive |six.	(((
+One two.\nThree four.\n\nFive |six.	((((
+|One two. Three four. Five.	d)
+|One two. Three four. Five.	d2)
+One two. Three |four. Five.	d)
+One two. Three |four. Five.	d(
+One two. Three four. Fi|ve.	d)
+One two. Three |four. Five.	dis
+One two. Three |four. Five.	das
+|One two. Three four. Five.	das
+One two. Three four. Fi|ve.	das
+One two. Three four. Fi|ve.	dis
+One two.| Three four. Five.	dis
+One two. Three |four. Five.	cisx<Esc>
+|One two. Three four. Five.	d2as
+|One two. Three four. Five.	d2is
+One two. Three |four. Five.	visd
+One two. Three |four. Five.	vasd
+One two. Three |four. Five.	yisP
+|One two.\nThree four.\nFive six.	)
+|One two.\nThree four.\nFive six.	das
+|One two.\nThree four.\nFive six.	dis
+One two.\n|Three four.\n\nFive six.	das
+One two.\n|Three four.\n\nFive six.	dis
+One two.\nThree four.\n|Five six.	dis
+Zero. One| two.\nThree four.	das
+Zero. One| two.\nThree four.	dis
+|One\ntwo. Three\nfour. Five	dis
+|One\ntwo. Three\nfour. Five	das
+|One two.\nThree four.	visd
+|One two.\nThree four.	cisx<Esc>
+|One two.\nThree four.	yisjp
+One two. Three |four. Five.	4(
+One two. Three |four. Five.	4)
+# Marks
+one two|\nthree\nfour	majjx`ax
+one t|wo\nthree\nfour	majj'ax
+  one t|wo\nthree\nfour	majj'a
+one t|wo\nthree\nfour	majjd`a
+one t|wo\nthree\nfour	majd'a
+|one two\nthree\nfour	jmajy'aP
+one t|wo\nthree\nfour	jmakyy'ax
+one t|wo\nthree\nfour	G``
+one t|wo\nthree\nfour	G''
+one t|wo\nthree\nfour	G``G``x
+one t|wo\nthree\nfour	/four<CR>``x
+one t|wo\nthree\nfour	`bx
+one t|wo\nthree\nfour	mad`a
+one two\n|three\nfour	makdd'ax
+one two\n|three\nfour	makOnew<Esc>'ax
+one two\n|three\nfour	xgg`.x
+|one two three	wvey0`<lt>x
+|one two three	wvey0`>x
+|one two three	mawmbv`ad
+# gi
+|one two	wix<Esc>0giy<Esc>
+|one\ntwo	Ax<Esc>jgiy<Esc>
+|one two	wcwx<Esc>0giy<Esc>
+|one\ntwo	Ax<Esc>j2giy<Esc>
+# Screen rows (none wrapped here) and view placement
+one t|wo\nthree four	dgj
+one two\nthree |four	dgk
+|one two\nthree four	gjx
+|one two\nthree four	3lg$x
+one t|wo\nthree four	g0x
+one t|wo\nthree four	zzx
+one t|wo\nthree four	ztx
+one t|wo\nthree four	zbx
+  one t|wo\nthree four	z.x
+  one t|wo\nthree four	z<CR>x
+  one t|wo\n  three four	2z-x
+one t|wo\nthree four	2zzx
+one t|wo\nthree four	vzzd

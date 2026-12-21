@@ -47,6 +47,9 @@ impl Vim {
     /// current state, so a UI can pass it on (in Insert mode, a key the engine doesn't type,
     /// like a shortcut).
     pub fn feed(&mut self, key: Key) -> bool {
+        if self.queue(super::scroll::Queued::Typed(key)) {
+            return true;
+        }
         let (before, mode, keys) = match self.held.take() {
             Some(mut h) => {
                 h.keys.push(key);

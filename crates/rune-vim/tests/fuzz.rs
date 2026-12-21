@@ -38,14 +38,15 @@ const TEXTS: &[&str] = &[
 const MOTIONS: &[&str] = &[
     "h", "j", "k", "l", "w", "W", "b", "B", "e", "E", "ge", "0", "^", "$", "gg", "G", "fo", "Fo",
     "t ", "T ", ";", ",", "}", "{", "%", "+", "-", "_", "<Space>", "<BS>", "2|", "g_",
+    ")", "(", "/o<CR>", "?e<CR>", "n", "N", "gj",
 ];
 const OBJECTS: &[&str] = &[
-    "iw", "aw", "iW", "i(", "a(", "i\"", "a\"", "ip", "ap", "i{", "a{", "i[", "ib",
+    "iw", "aw", "iW", "i(", "a(", "i\"", "a\"", "ip", "ap", "i{", "a{", "i[", "ib", "is", "as",
 ];
 const OPS: &[&str] = &["d", "c", "y", ">", "<lt>", "gU", "gu", "g~"];
 const SIMPLE: &[&str] = &[
     "x", "X", "D", "Y", "p", "P", "J", "gJ", "~", "rz", "u", "<C-r>", ".", "dd", "yy", "cc", "S",
-    ">>", "<lt><lt>", "<C-a>", "<C-x>", "gp",
+    ">>", "<lt><lt>", "<C-a>", "<C-x>", "gp", "*", "#", "g*",
 ];
 const TYPED: &[&str] = &[
     "ab", "x y", "<CR>", "<BS>", "<C-w>", "(", "<Tab>", "q<CR>  r",

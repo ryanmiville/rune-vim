@@ -8,8 +8,13 @@ mod keys;
 mod motion;
 mod object;
 mod parse;
+#[cfg(feature = "rune")]
+mod scroll;
+mod search;
+mod sentence;
 mod shared;
 mod text;
+mod view;
 mod vim;
 
 #[cfg(feature = "rune")]
@@ -24,6 +29,7 @@ pub use keymap::Mapping;
 pub use keymap::Problem;
 pub use keys::Key;
 pub use keys::notation;
+pub use view::{Place, ScrollBy, ViewRequest, ViewRow};
 pub use shared::Shared;
 pub use shared::VIMRC_ENV;
 pub use shared::read_shared;

@@ -90,12 +90,29 @@ impl Vim {
     ) {
         use parse::VisualAction as V;
         match action {
+            V::Move(parse::Motion::SearchWord { fwd, .. }) => {
+                // As in Neovim, the selected text is what's searched for (its register is left
+                // alone here).
+                let r = self.visual_range();
+                let (start, text) = (r.start, self.text[r].to_owned());
+                self.leave_visual();
+                self.last_search = Some(Search { text, whole: false, fwd });
+                self.cursor = clamp_normal(&self.text, start);
+                self.exec(Command {
+                    register: None,
+                    count,
+                    action: Action::Move(parse::Motion::SearchNext { reverse: false }),
+                });
+            }
             V::Move(m) => {
                 if let Some(l) = self.motion(m, count, false) {
+                    self.leave_jump(m);
                     self.cursor = l.pos;
                     self.apply_want(&l);
                 }
             }
+            V::Scroll(s) => self.scroll(s, count),
+            V::SetMark(c) => self.set_mark(c),
             V::Object {
                 obj: obj @ parse::Object::Word { .. },
                 inner,
@@ -115,7 +132,7 @@ impl Vim {
                     }
                     self.anchor = sel.range.start;
                     self.cursor = prev_char(&self.text, sel.range.end).max(sel.range.start);
-                    if sel.linewise {
+                    if sel.linewise && obj != parse::Object::Sentence {
                         self.mode = Mode::VisualLine;
                         self.cursor = line_start(&self.text, self.cursor);
                     } else if matches!(
@@ -123,6 +140,7 @@ impl Vim {
                         parse::Object::Pair(..)
                             | parse::Object::Quote(_)
                             | parse::Object::Word { .. }
+                            | parse::Object::Sentence
                     ) {
                         self.mode = Mode::Visual;
                     }
