@@ -3,10 +3,13 @@
 //! cursor outside Insert mode.
 
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use rune::{CaretStyle, Color, El, KeyEvent, TextEdit, TextStyle, text_input};
 
+use crate::keymap::Keymap;
 use crate::keys::Key;
+use crate::shared::shared_keymap;
 use crate::text::{line_end, next_char};
 use crate::vim::{Mode, Vim};
 
@@ -30,7 +33,20 @@ pub struct VimField {
     decor: Option<Decor>,
     /// Counts changes to the field's text, for [`Decor::made_for`].
     rev: u64,
+    mappings: Mappings,
+    last_key: Option<Instant>,
 }
+
+/// Where the field's key mappings come from.
+enum Mappings {
+    /// The file every rune-vim app shares ([`crate::vimrc_path`]), followed as it changes.
+    Shared,
+    /// The app's own ([`VimField::with_keymap`]).
+    Own,
+}
+
+/// How long after a key the next can still complete a mapping with it: Vim's `timeoutlen`.
+const MAP_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// An app's display transforms for the field ([`VimField::with_decorate`]): concealed ranges,
 /// replacement text, inline marks and line blocks on the `TextEdit`, derived from the engine's
@@ -72,6 +88,8 @@ impl VimField {
             look: Look::default(),
             decor: None,
             rev: 0,
+            mappings: Mappings::Shared,
+            last_key: None,
         };
         f.push_to_edit();
         f
@@ -79,6 +97,14 @@ impl VimField {
 
     pub fn with_look(mut self, look: Look) -> Self {
         self.look = look;
+        self
+    }
+
+    /// The app's own key mappings, in place of the user's shared ones ([`crate::vimrc_path`]),
+    /// which a field uses otherwise. `Keymap::default()` is none at all.
+    pub fn with_keymap(mut self, keymap: Keymap) -> Self {
+        self.mappings = Mappings::Own;
+        self.vim.set_keymap(keymap);
         self
     }
 
@@ -102,7 +128,7 @@ impl VimField {
         &self.vim
     }
 
-    /// The engine, for settings (`vim_mut().options`) or for feeding it keys yourself. Call
+    /// The engine, for settings (`vim_mut().options`) or for moving its cursor. Call
     /// [`VimField::sync`] after changing its text or cursor.
     pub fn vim_mut(&mut self) -> &mut Vim {
         &mut self.vim
@@ -211,6 +237,23 @@ impl VimField {
         }
     }
 
+    /// Types keys into the field, through the user's mappings, and shows the result. Returns
+    /// whether any meant something.
+    pub fn feed(&mut self, keys: &[Key]) -> bool {
+        if let Mappings::Shared = self.mappings {
+            let keymap = shared_keymap();
+            if !Rc::ptr_eq(&keymap, self.vim.keymap()) {
+                self.vim.set_keymap(keymap);
+            }
+        }
+        let mut used = false;
+        for &k in keys {
+            used |= self.vim.feed(k);
+        }
+        self.push_to_edit();
+        used
+    }
+
     /// Handles a key for the focused field. Returns true when the key is used, so the field
     /// doesn't also type it. Outside Insert mode every typing key is used, so none reach the
     /// field; Tab and the platform's shortcut chords (⌘C, ⌘V) pass through.
@@ -221,11 +264,13 @@ impl VimField {
         if keys.is_empty() {
             return !typing && !is_passthrough(ev);
         }
-        let mut used = false;
-        for k in keys {
-            used |= self.vim.feed(k);
+        let now = Instant::now();
+        let late = self.last_key.is_some_and(|t| now.duration_since(t) > MAP_TIMEOUT);
+        if late && self.vim.could_map() {
+            self.vim.settle();
         }
-        self.push_to_edit();
+        self.last_key = Some(now);
+        let used = self.feed(&keys);
         used || (!typing && !is_passthrough(ev))
     }
 
