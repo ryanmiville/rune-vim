@@ -155,3 +155,28 @@ mod tests {
         assert_eq!(pos_at_col(s, 0, 99, 8, true), 3);
     }
 }
+
+/// Where Option+← lands in a macOS text field: back over anything that isn't a word char
+/// (blanks, punctuation, line breaks), then to the start of the word before.
+pub fn mac_word_back(s: &str, pos: usize) -> usize {
+    let mut p = pos;
+    while p > 0 && class(char_at(s, prev_char(s, p)).unwrap(), false) != 2 {
+        p = prev_char(s, p);
+    }
+    while p > 0 && class(char_at(s, prev_char(s, p)).unwrap(), false) == 2 {
+        p = prev_char(s, p);
+    }
+    p
+}
+
+/// Where Option+→ lands in a macOS text field: past the next word's end.
+pub fn mac_word_fwd(s: &str, pos: usize) -> usize {
+    let mut p = pos;
+    while p < s.len() && class(char_at(s, p).unwrap(), false) != 2 {
+        p = next_char(s, p);
+    }
+    while p < s.len() && class(char_at(s, p).unwrap(), false) == 2 {
+        p = next_char(s, p);
+    }
+    p
+}

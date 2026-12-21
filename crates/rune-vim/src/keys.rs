@@ -20,12 +20,29 @@ pub enum Key {
     Down,
     Home,
     End,
+    /// The macOS text-field chords, written as MacVim does (`<M-…>` Option, `<D-…>` Command).
+    /// Option+arrow moves by word (`<M-Left>`, `<M-Right>`) or paragraph (`<M-Up>`,
+    /// `<M-Down>`); Command+arrow to the line's ends (`<D-Left>`, `<D-Right>`) or the text's
+    /// (`<D-Up>`, `<D-Down>`). Off macOS, Ctrl+←/→ arrive as the word keys.
+    AltLeft,
+    AltRight,
+    AltUp,
+    AltDown,
+    /// Option+⌫ and Option+⌦: delete the word before or after the cursor.
+    AltBackspace,
+    AltDelete,
+    CmdLeft,
+    CmdRight,
+    CmdUp,
+    CmdDown,
+    /// Command+⌫: delete to the start of the line.
+    CmdBackspace,
 }
 
 impl Key {
     /// Parses Vim key notation: plain characters, plus `<Esc>`, `<CR>`, `<BS>`, `<Del>`,
     /// `<Tab>`, `<Left>`, `<Right>`, `<Up>`, `<Down>`, `<Home>`, `<End>`, `<Space>`, `<lt>`
-    /// and `<C-x>`. An unrecognised `<...>` is taken literally.
+    /// `<C-x>`, and the macOS chords `<M-Left>` … `<D-BS>` ([`Key::AltLeft`]). An unrecognised `<...>` is taken literally.
     ///
     /// ```
     /// use rune_vim::Key;
@@ -70,6 +87,17 @@ impl Key {
             "down" => Key::Down,
             "home" => Key::Home,
             "end" => Key::End,
+            "m-left" | "a-left" => Key::AltLeft,
+            "m-right" | "a-right" => Key::AltRight,
+            "m-up" | "a-up" => Key::AltUp,
+            "m-down" | "a-down" => Key::AltDown,
+            "m-bs" | "a-bs" => Key::AltBackspace,
+            "m-del" | "a-del" => Key::AltDelete,
+            "d-left" => Key::CmdLeft,
+            "d-right" => Key::CmdRight,
+            "d-up" => Key::CmdUp,
+            "d-down" => Key::CmdDown,
+            "d-bs" => Key::CmdBackspace,
             "space" => Key::Char(' '),
             "lt" => Key::Char('<'),
             "bar" => Key::Char('|'),
@@ -96,6 +124,17 @@ impl fmt::Display for Key {
             Key::Down => f.write_str("<Down>"),
             Key::Home => f.write_str("<Home>"),
             Key::End => f.write_str("<End>"),
+            Key::AltLeft => f.write_str("<M-Left>"),
+            Key::AltRight => f.write_str("<M-Right>"),
+            Key::AltUp => f.write_str("<M-Up>"),
+            Key::AltDown => f.write_str("<M-Down>"),
+            Key::AltBackspace => f.write_str("<M-BS>"),
+            Key::AltDelete => f.write_str("<M-Del>"),
+            Key::CmdLeft => f.write_str("<D-Left>"),
+            Key::CmdRight => f.write_str("<D-Right>"),
+            Key::CmdUp => f.write_str("<D-Up>"),
+            Key::CmdDown => f.write_str("<D-Down>"),
+            Key::CmdBackspace => f.write_str("<D-BS>"),
         }
     }
 }
