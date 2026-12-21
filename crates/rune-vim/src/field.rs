@@ -5,12 +5,14 @@
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use rune::{CaretStyle, Color, El, KeyEvent, TextEdit, TextStyle, text_input};
+use rune::{CaretStyle, Color, El, KeyEvent, TextEdit, TextStyle, Tx, text_input};
 
 use crate::keymap::Keymap;
 use crate::keys::Key;
+use crate::scroll::{self, Lens, Viewport};
 use crate::shared::shared_keymap;
 use crate::text::{line_end, next_char};
+use crate::view::ViewRow;
 use crate::vim::{Mode, Vim};
 
 /// A text field's state with Vim keybindings: put one in your app's state and build it with
@@ -33,6 +35,9 @@ pub struct VimField {
     decor: Option<Decor>,
     /// Counts changes to the field's text, for [`Decor::made_for`].
     rev: u64,
+    pub(crate) viewport: Option<Viewport>,
+    /// The engine's request being answered from the layout ([`crate::scroll`]).
+    pub(crate) answering: Option<u64>,
     mappings: Mappings,
     last_key: Option<Instant>,
 }
@@ -88,6 +93,8 @@ impl VimField {
             look: Look::default(),
             decor: None,
             rev: 0,
+            viewport: None,
+            answering: None,
             mappings: Mappings::Shared,
             last_key: None,
         };
@@ -97,6 +104,15 @@ impl VimField {
 
     pub fn with_look(mut self, look: Look) -> Self {
         self.look = look;
+        self
+    }
+
+    /// Names the scroll viewport around the field (the key of the element with `.scroll(..)`),
+    /// which `<C-d>`, `zz` and the rest scroll. `inset` is how much of its top and bottom the
+    /// cursor's row keeps clear of, for bars drawn over it. Without one, those keys only move
+    /// the cursor, over the field's own height.
+    pub fn with_viewport(mut self, key: impl Into<Rc<str>>, inset: [f32; 2]) -> Self {
+        self.viewport = Some(Viewport { key: key.into(), inset });
         self
     }
 
@@ -154,6 +170,38 @@ impl VimField {
 
     /// Shows the engine's text, cursor and selection in the field.
     pub fn sync(&mut self) {
+        self.push_to_edit();
+    }
+
+    /// [`VimField::feed`] with the layout to go by, so `<C-d>`, `zz` and the like do as when typed.
+    /// `key` is the field's own key, and `lens` finds it in the app's state, as for
+    /// [`VimField::view`].
+    pub fn feed_in_view<S: 'static>(
+        s: &mut S,
+        keys: &[Key],
+        key: impl Into<Rc<str>>,
+        lens: impl for<'a> Fn(&'a mut S) -> &'a mut VimField + 'static,
+        tx: &mut Tx,
+    ) {
+        let (key, lens): (Rc<str>, Lens<S>) = (key.into(), Rc::new(lens));
+        let field = lens(s);
+        field.vim.set_has_view(true);
+        field.feed(keys);
+        field.vim.set_has_view(false);
+        if field.vim.view_request().is_some() {
+            scroll::settle(s, key, lens, tx);
+        } else {
+            scroll::reveal(s, &key, &lens, tx);
+        }
+    }
+
+    /// Runs the command waiting on the view with its answer.
+    pub(crate) fn answer(&mut self, id: u64, row: Option<ViewRow>) {
+        // The keys typed since may need the view too.
+        self.vim.set_has_view(true);
+        self.vim.answer_view(id, row);
+        self.vim.set_has_view(false);
+        self.answering = None;
         self.push_to_edit();
     }
 
@@ -256,7 +304,9 @@ impl VimField {
 
     /// Handles a key for the focused field. Returns true when the key is used, so the field
     /// doesn't also type it. Outside Insert mode every typing key is used, so none reach the
-    /// field; Tab and the platform's shortcut chords (⌘C, ⌘V) pass through.
+    /// field; Tab and the platform's shortcut chords (⌘C, ⌘V) pass through. [`VimField::view`]
+    /// calls this and then answers a command that waits on the layout; called alone, one such
+    /// goes by lines ([`Vim::set_has_view`]).
     pub fn key(&mut self, ev: &KeyEvent) -> bool {
         self.pull_from_edit();
         let typing = self.vim.mode().is_typing();
@@ -281,7 +331,7 @@ impl VimField {
         style: TextStyle,
         lens: impl for<'a> Fn(&'a mut S) -> &'a mut VimField + 'static,
     ) -> El {
-        let lens = Rc::new(lens);
+        let lens: Lens<S> = Rc::new(lens);
         let l2 = lens.clone();
         let l3 = lens.clone();
         let mode = self.vim.mode();
@@ -289,7 +339,16 @@ impl VimField {
             .on_edit(move |s: &mut S| &mut l2(s).edit)
             // A click moves the field's caret: move the cursor there and show it as a block.
             .on_input_selection(move |s: &mut S, _| l3(s).pull_from_edit())
-            .on_input_key(move |s: &mut S, ev: &KeyEvent, _| lens(s).key(ev));
+            .on_input_key(move |s: &mut S, ev: &KeyEvent, tx| {
+                let field = lens(s);
+                field.vim.set_has_view(true);
+                let used = field.key(ev);
+                field.vim.set_has_view(false);
+                if let Some(key) = tx.focused_path().map(Rc::from) {
+                    scroll::settle(s, key, lens.clone(), tx);
+                }
+                used
+            });
         e = match mode {
             Mode::Insert | Mode::Replace => e,
             // On a char the block is a selection of that char, so it sits exactly over the
@@ -371,6 +430,8 @@ fn convert(ev: &KeyEvent) -> Vec<Key> {
         K::Down => vec![Key::Down],
         K::Home => vec![Key::Home],
         K::End => vec![Key::End],
+        K::PageUp => vec![Key::PageUp],
+        K::PageDown => vec![Key::PageDown],
         _ => Vec::new(),
     }
 }

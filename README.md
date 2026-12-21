@@ -31,6 +31,10 @@ concealed ranges, replacement text, inline marks and line blocks on Rune's `Text
 when the text changes or the cursor changes line, which is enough for a live Markdown preview
 whose cursor line shows its source (as `ryanmiville/rymi-notes` does).
 
+`VimField::with_viewport` names the scroll viewport the field sits in, which `<C-d>`, `zz` and
+the other scrolling keys scroll. They go by where Rune drew each row, so headings, wrapped lines
+and pictures between lines count at their real height.
+
 Rune is a git dependency pinned to one `anomalyco/rune` rev (the same one as
 `ryanmiville/rycast`). An app that uses this crate must pin that same rev, or Cargo builds two
 copies of Rune whose types don't match. Rune vendors its own patched crates at this rev, so no
@@ -86,11 +90,14 @@ keys from outside with `VimField::feed`, which applies them too. The engine alon
 | Area | Keys |
 |---|---|
 | Modes | Normal, Insert, Replace (`R`), Visual (`v`), Visual Line (`V`) |
-| Motions | `h j k l` `w b e ge W B E gE` `0 ^ $ g_ _ + - <CR>` `gg G` `f F t T ; ,` `%` `{ }` `<Left> <Right> <Up> <Down> <Home> <End>` |
+| Motions | `h j k l` `w b e ge W B E gE` `0 ^ $ g_ _ + - <CR>` `gg G` `f F t T ; ,` `%` `{ }` `( )` `gj gk g0 g$` (rows of a wrapped line) `<Left> <Right> <Up> <Down> <Home> <End>` |
+| Search | `/ ?` `n N` `* #` `g* g#`, wrapping, as motions too (`d/foo<CR>`): plain text, no patterns. `*` in Visual searches for the selection. `ignorecase` and `smartcase` in `Options` |
+| Scrolling | `<C-d> <C-u>` `<C-f> <C-b> <PageDown> <PageUp>` `<C-e> <C-y>`, `zt zz zb` and `z<CR> z. z-`, `H M L`, with counts |
+| Marks | `ma`-`mz`, `'a` and `` `a ``, `''` (before the last jump), `'.` `'^` `'<` `'>`; they move with the text |
 | Operators | `d c y` `> <` `g~ gu gU ~`, doubled for whole lines (`dd`, `cc`, `>>` ...) |
-| Text objects | `iw aw iW aW` `ip ap`, quotes `i" a" i' a' i\` a\``, pairs `i( a( i[ a[ i{ a{ i< a<` and their aliases `b B` |
+| Text objects | `iw aw iW aW` `ip ap` `is as`, quotes `i" a" i' a' i\` a\``, pairs `i( a( i[ a[ i{ a{ i< a<` and their aliases `b B` |
 | Edits | `x X s S D C Y r J gJ p P gp gP` `~` `<C-a> <C-x>` |
-| Insert | `i a I A gI o O`, `<BS> <Del> <C-w> <C-u> <Tab> <CR>` with autoindent |
+| Insert | `i a I A gI gi o O`, `<BS> <Del> <C-w> <C-u> <Tab> <CR>` with autoindent |
 | macOS text-field chords | In Insert: `⌥←/→` by word, `⌥↑/↓` by paragraph, `⌘←/→` line start/end, `⌘↑/↓` text start/end, `⌥⌫ ⌥⌦` delete a word, `⌘⌫` to line start (Ctrl+←/→ by word off macOS). In Normal and Visual the arrows are motions (`b e 0 $ gg G { }`). Notation `<M-Left>`, `<D-Left>`, `<M-BS>`, `<D-BS>` ... |
 | Visual | all operators, `o`, `gv`, `p P`, `r`, `J gJ`, `<C-a> <C-x>`, `iw ap i(` ... to grow the selection |
 | Counts | before commands and motions, `2d3w` style |
@@ -102,11 +109,11 @@ keys from outside with `VimField::feed`, which applies them too. The engine alon
 tests use the same settings.
 
 Left out on purpose: windows and panes, macros (`q` and `@` are swallowed), `:` commands,
-search (`/ ? n * #`), marks and jumps, Visual Block mode (`<C-v>`).
+search patterns, the jump list (`<C-o>`), Visual Block mode (`<C-v>`).
 
 ## Tests
 
-`tests/differential.rs` runs every case in `tests/cases.txt` (576 of them) through the engine
+`tests/differential.rs` runs every case in `tests/cases.txt` (701 of them) through the engine
 and through a headless Neovim over its msgpack RPC API, and compares buffer, mode, cursor,
 Visual anchor and the unnamed register. Each line of `cases.txt` is `text<TAB>keys`, where `|`
 marks the start cursor and `\n` / `\t` are escaped.

@@ -56,8 +56,11 @@ impl Vim {
         use Action::*;
         match cmd.action {
             Cancel => {}
+            Scroll(s) => self.scroll(s, cmd.count),
+            SetMark(c) => self.set_mark(c),
             Move(m) => {
                 if let Some(l) = self.motion(m, cmd.count, false) {
+                    self.leave_jump(m);
                     self.cursor = l.pos;
                     self.apply_want(&l);
                 }
@@ -215,7 +218,10 @@ impl Vim {
         if let Motion::Find { c, fwd, till } = m {
             self.last_find = Some((c, fwd, till));
         }
-        let mut l = motion::motion(&self.text, self.cursor, m, count, &self.ctx(for_op))?;
+        if let Motion::SearchWord { fwd, part } = m {
+            self.search_word(fwd, part);
+        }
+        let mut l = motion::motion(&self.text, self.cursor, m, count, &self.ctx(for_op, m))?;
         // `gg`, `G`, `<CR>`-style motions and the `startofline` rule.
         let percent = m == Motion::MatchPair && count.is_some();
         if (matches!(m, Motion::GotoLine | Motion::FirstLine) || percent)
@@ -226,13 +232,16 @@ impl Vim {
         // `+`, `-`, `_` (and `gg`, `G` with `startofline`) set the column they land on.
         let sets_col = matches!(
             m,
-            Motion::NextLineStart | Motion::PrevLineStart | Motion::CurrentLine
+            Motion::NextLineStart
+                | Motion::PrevLineStart
+                | Motion::CurrentLine
+                | Motion::Mark { line: true, .. }
         ) || (self.options.startofline
             && matches!(m, Motion::GotoLine | Motion::FirstLine));
         if sets_col {
             l.want = Some(display_col(&self.text, l.pos, self.options.tabstop));
         }
-        if self.mode.is_visual() && m == Motion::LineEnd {
+        if self.mode.is_visual() && (m == Motion::LineEnd || m == Motion::RowEnd && l.want == Some(usize::MAX)) {
             // In Visual mode `$` sits on the line end, so the selection takes the line break.
             l.pos = line_end(&self.text, l.pos);
         }
@@ -251,6 +260,7 @@ impl Vim {
                 }
             }
             LineStart => self.cursor = first_non_blank(s, line_start(s, self.cursor)),
+            Last => self.cursor = self.mark('^').unwrap_or(self.cursor),
             Column0 => self.cursor = line_start(s, self.cursor),
             LineEnd => self.cursor = line_end(s, self.cursor),
             Below | Above => {
@@ -311,6 +321,7 @@ impl Vim {
         } else {
             (step.before.text.clone(), step.after.clone())
         };
+        self.marks.retext(&self.text, &to);
         self.text = to;
         // The first changed line, and how many lines of the restored text changed.
         let a: Vec<&str> = from.split('\n').collect();

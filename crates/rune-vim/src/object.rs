@@ -16,6 +16,7 @@ pub fn select(s: &str, cur: usize, obj: Object, inner: bool, count: usize) -> Op
         Object::Word { big } => word(s, cur, big, inner, n),
         Object::Quote(q) => quote(s, cur, q, inner, n),
         Object::Pair(open, close) => pair(s, cur, open, close, inner, n),
+        Object::Sentence => sentence(s, cur, inner, n),
         Object::Paragraph => paragraph(s, cur, inner, n),
     }
 }
@@ -277,4 +278,16 @@ fn paragraph(s: &str, cur: usize, inner: bool, n: usize) -> Option<Selected> {
         range,
         linewise: true,
     })
+}
+
+/// Vim ends a sentence where the next one starts, and an area that would end in column 0 stops at
+/// the line before instead: whole lines, when it also began in the indent.
+fn sentence(s: &str, cur: usize, inner: bool, n: usize) -> Option<Selected> {
+    let mut range = crate::sentence::select(s, cur, inner, n)?;
+    if s[range.clone()].ends_with('\n') {
+        range.end -= 1;
+    }
+    let indented = range.start <= first_non_blank(s, line_start(s, range.start));
+    let linewise = !range.is_empty() && indented && char_at(s, range.end) == Some('\n');
+    Some(Selected { range, linewise })
 }

@@ -6,17 +6,21 @@ use std::ops::Range;
 use std::rc::Rc;
 
 mod insert;
+mod marks;
 mod mapping;
 mod normal;
 mod ops;
 mod registers;
+mod scroll;
 mod visual;
 
 use crate::keymap::Keymap;
 use crate::keys::Key;
 use crate::motion::{Ctx, Landing};
 use crate::parse::{self, Command, Parse};
+use crate::search::Search;
 use crate::text::*;
+use crate::view::ViewRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -47,6 +51,9 @@ pub struct Options {
     /// Vim's `startofline`: linewise commands (`dd`, `gg`, `>>`) move to the first non-blank.
     /// Off by default, as in Neovim.
     pub startofline: bool,
+    /// Searches (`/`, `*`) ignore case; with `smartcase`, unless a `/` has a capital in it.
+    pub ignorecase: bool,
+    pub smartcase: bool,
 }
 
 impl Default for Options {
@@ -57,6 +64,8 @@ impl Default for Options {
             expandtab: true,
             autoindent: true,
             startofline: false,
+            ignorecase: false,
+            smartcase: false,
         }
     }
 }
@@ -152,6 +161,13 @@ pub struct Vim {
     last_change: Option<Repeat>,
     replaying: bool,
     last_visual: Option<(usize, usize, Mode)>,
+    last_search: Option<Search>,
+    marks: marks::Marks,
+    /// Whether a view answers [`Vim::view_request`]; without one, commands never wait.
+    has_view: bool,
+    waiting: Option<scroll::Waiting>,
+    /// The view's answer, while the command that asked runs.
+    view_row: Option<ViewRow>,
     keymap: Rc<Keymap>,
     /// Keys that could still become a mapping ([`Vim::feed`]).
     held: Option<mapping::Held>,
@@ -181,6 +197,11 @@ impl Vim {
             last_change: None,
             replaying: false,
             last_visual: None,
+            last_search: None,
+            marks: marks::Marks::default(),
+            has_view: false,
+            waiting: None,
+            view_row: None,
             keymap: Rc::default(),
             held: None,
             options: Options::default(),
@@ -256,6 +277,9 @@ impl Vim {
         if text == self.text {
             return;
         }
+        self.marks.retext(&self.text, &text);
+        // A row the view is finding would be in the old text.
+        self.waiting = None;
         self.settle();
         self.text = text;
         self.cursor = self.cursor.min(self.text.len());
@@ -294,6 +318,9 @@ impl Vim {
 
     /// [`Vim::feed`] past the mappings: the key's built-in meaning.
     fn feed_raw(&mut self, key: Key) -> bool {
+        if self.queue(scroll::Queued::BuiltIn(key)) || self.search_edit(key) {
+            return true;
+        }
         match self.mode {
             Mode::Insert | Mode::Replace => self.insert_key(key),
             Mode::Normal => {
@@ -305,8 +332,9 @@ impl Vim {
                         false
                     }
                     Parse::Done((cmd, _)) => {
+                        self.take_search();
                         self.pending.clear();
-                        self.run(cmd);
+                        self.start(scroll::Ready::Normal(cmd));
                         true
                     }
                 }
@@ -320,8 +348,9 @@ impl Vim {
                         false
                     }
                     Parse::Done((reg, count, action, _)) => {
+                        self.take_search();
                         self.pending.clear();
-                        self.visual(reg, count, action);
+                        self.start(scroll::Ready::Visual(reg, count, action));
                         true
                     }
                 }
@@ -331,13 +360,20 @@ impl Vim {
 
     // ---- helpers ----
 
-    fn ctx(&self, for_op: bool) -> Ctx {
+    fn ctx(&self, for_op: bool, m: parse::Motion) -> Ctx<'_> {
         Ctx {
             want: self.want,
             tabstop: self.options.tabstop,
             last_find: self.last_find,
             for_op,
             visual: self.mode.is_visual(),
+            search: self.last_search.as_ref(),
+            fold: self.fold(),
+            mark: match m {
+                parse::Motion::Mark { name, .. } => self.mark(name),
+                _ => None,
+            },
+            row: self.view_row.as_ref(),
         }
     }
 
@@ -400,6 +436,7 @@ impl Vim {
             let line = line_of(&self.text, range.start);
             c.top = Some(c.top.map_or(line, |t| t.min(line)));
         }
+        self.marks.shift(&range, with.len());
         self.text.replace_range(range, with);
     }
 }

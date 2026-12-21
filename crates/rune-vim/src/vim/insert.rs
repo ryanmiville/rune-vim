@@ -326,6 +326,7 @@ impl Vim {
         }
         self.insert = None;
         self.mode = Mode::Normal;
+        self.marks.insert = Some(self.cursor);
         if self.cursor > line_start(&self.text, self.cursor) {
             self.cursor = prev_char(&self.text, self.cursor);
         }
