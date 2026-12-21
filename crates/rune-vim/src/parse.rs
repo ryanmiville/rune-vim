@@ -594,6 +594,39 @@ pub fn parse_visual(keys: &[Key]) -> Parse<(Option<char>, Option<usize>, VisualA
     Done((register, count, action, i))
 }
 
+/// What the next key is, after `keys` of a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Awaiting {
+    /// A command, a motion or an operator (perhaps after a register and count).
+    Command,
+    /// An operator's motion or text object.
+    Target,
+    /// The rest of a command: the char for `f`, the second key after `g`.
+    Argument,
+}
+
+pub fn awaiting(keys: &[Key], visual: bool) -> Awaiting {
+    let mut i = 0;
+    if !matches!(parse_register(keys, &mut i), Done(_)) {
+        return Awaiting::Argument;
+    }
+    parse_count(keys, &mut i);
+    let Some(&first) = keys.get(i) else {
+        return Awaiting::Command;
+    };
+    i += 1;
+    if !visual && matches!(operator_of(first, keys, &mut i), Done(Some(_))) {
+        if first == Key::Char('g') {
+            i += 1;
+        }
+        parse_count(keys, &mut i);
+        if i == keys.len() {
+            return Awaiting::Target;
+        }
+    }
+    Awaiting::Argument
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

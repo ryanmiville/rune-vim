@@ -8,9 +8,9 @@ impl Vim {
     pub(super) fn read_register(&mut self, name: Option<char>) -> Option<Register> {
         let name = name.unwrap_or('"');
         if matches!(name, '+' | '*')
-            && let Some(cb) = &mut self.clipboard
+            && let Some(cb) = &self.clipboard
         {
-            let text = cb.get()?;
+            let text = cb.borrow_mut().get()?;
             let linewise = text.ends_with('\n');
             let text = if linewise {
                 text[..text.len() - 1].to_owned()
@@ -40,12 +40,12 @@ impl Vim {
         match name {
             Some('_') => return,
             Some(c @ ('+' | '*')) => {
-                if let Some(cb) = &mut self.clipboard {
+                if let Some(cb) = &self.clipboard {
                     let mut t = reg.text.clone();
                     if reg.linewise {
                         t.push('\n');
                     }
-                    cb.set(&t);
+                    cb.borrow_mut().set(&t);
                 }
                 self.registers.insert(c, reg);
                 self.unnamed = c;

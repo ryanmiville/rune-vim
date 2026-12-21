@@ -3,10 +3,12 @@
 
 #[cfg(feature = "rune")]
 mod field;
+mod keymap;
 mod keys;
 mod motion;
 mod object;
 mod parse;
+mod shared;
 mod text;
 mod vim;
 
@@ -16,8 +18,16 @@ pub use field::Decorate;
 pub use field::Look;
 #[cfg(feature = "rune")]
 pub use field::VimField;
+pub use keymap::Keymap;
+pub use keymap::MapModes;
+pub use keymap::Mapping;
+pub use keymap::Problem;
 pub use keys::Key;
 pub use keys::notation;
+pub use shared::Shared;
+pub use shared::VIMRC_ENV;
+pub use shared::read_shared;
+pub use shared::vimrc_path;
 pub use vim::Clipboard;
 pub use vim::Mode;
 pub use vim::Options;

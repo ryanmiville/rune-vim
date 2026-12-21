@@ -1,14 +1,18 @@
 //! The editor state: the buffer, the cursor, the mode, and what each key does to them.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 mod insert;
+mod mapping;
 mod normal;
 mod ops;
 mod registers;
 mod visual;
 
+use crate::keymap::Keymap;
 use crate::keys::Key;
 use crate::motion::{Ctx, Landing};
 use crate::parse::{self, Command, Parse};
@@ -124,6 +128,7 @@ struct InsertSession {
 /// assert_eq!(vim.text(), "hello yo world");
 /// assert_eq!(vim.mode(), Mode::Normal);
 /// ```
+#[derive(Clone)]
 pub struct Vim {
     text: String,
     cursor: usize,
@@ -137,9 +142,9 @@ pub struct Vim {
     registers: HashMap<char, Register>,
     /// The register `""` reads.
     unnamed: char,
-    clipboard: Option<Box<dyn Clipboard>>,
-    undo: Vec<UndoStep>,
-    redo: Vec<UndoStep>,
+    clipboard: Option<Rc<RefCell<dyn Clipboard>>>,
+    undo: Vec<Rc<UndoStep>>,
+    redo: Vec<Rc<UndoStep>>,
     /// The state before the change in progress (an operator, or an Insert session).
     change: Option<Snapshot>,
     insert: Option<InsertSession>,
@@ -147,6 +152,9 @@ pub struct Vim {
     last_change: Option<Repeat>,
     replaying: bool,
     last_visual: Option<(usize, usize, Mode)>,
+    keymap: Rc<Keymap>,
+    /// Keys that could still become a mapping ([`Vim::feed`]).
+    held: Option<mapping::Held>,
     pub options: Options,
 }
 
@@ -173,6 +181,8 @@ impl Vim {
             last_change: None,
             replaying: false,
             last_visual: None,
+            keymap: Rc::default(),
+            held: None,
             options: Options::default(),
         }
     }
@@ -183,7 +193,7 @@ impl Vim {
     }
 
     pub fn set_clipboard(&mut self, clipboard: impl Clipboard + 'static) {
-        self.clipboard = Some(Box::new(clipboard));
+        self.clipboard = Some(Rc::new(RefCell::new(clipboard)));
     }
 
     pub fn text(&self) -> &str {
@@ -246,6 +256,7 @@ impl Vim {
         if text == self.text {
             return;
         }
+        self.settle();
         self.text = text;
         self.cursor = self.cursor.min(self.text.len());
         while !self.text.is_char_boundary(self.cursor) {
@@ -262,6 +273,7 @@ impl Vim {
 
     /// Moves the cursor from outside (a click): clamped as the mode requires.
     pub fn set_cursor(&mut self, pos: usize) {
+        self.settle();
         let mut pos = pos.min(self.text.len());
         while !self.text.is_char_boundary(pos) {
             pos -= 1;
@@ -280,9 +292,8 @@ impl Vim {
         }
     }
 
-    /// Handles one key. Returns false for a key that means nothing in the current state, so a
-    /// UI can pass it on (in Insert mode, a key the engine doesn't type, like a shortcut).
-    pub fn feed(&mut self, key: Key) -> bool {
+    /// [`Vim::feed`] past the mappings: the key's built-in meaning.
+    fn feed_raw(&mut self, key: Key) -> bool {
         match self.mode {
             Mode::Insert | Mode::Replace => self.insert_key(key),
             Mode::Normal => {
@@ -370,10 +381,10 @@ impl Vim {
         if let Some(before) = self.change.take()
             && (before.text != self.text || before.cursor.is_some())
         {
-            self.undo.push(UndoStep {
+            self.undo.push(Rc::new(UndoStep {
                 before,
                 after: self.text.clone(),
-            });
+            }));
             if self.undo.len() > UNDO_LEVELS {
                 self.undo.remove(0);
             }

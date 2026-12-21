@@ -46,6 +46,41 @@ vim.feed_all(&Key::parse("wciwthere<Esc>").unwrap());
 assert_eq!(vim.text(), "hello there");
 ```
 
+## Your own keys
+
+Mappings go in one file, `~/.config/rune-vim/vimrc`, and work in every app that uses `VimField`.
+It is written like a vimrc:
+
+```vim
+" gl and gh for the ends of the line, also after an operator (dgl) and in Visual mode
+map gl $
+map gh ^
+" Leave Insert mode
+imap jk <Esc>
+" Only in Normal mode; delete a line without yanking it
+nmap <Space>d "_dd
+```
+
+| Command | Where it works |
+|---|---|
+| `map` | Normal, Visual, and after an operator |
+| `nmap` / `xmap` (or `vmap`) / `omap` | only Normal / Visual / after an operator |
+| `imap` (or `map!`) | Insert and Replace |
+
+- The right side always means the built-in keys, as with Vim's `noremap`. The `noremap` spellings
+  (`nnoremap` ...) work too and mean the same. `<Nop>` turns a key off.
+- Edits apply within half a second of typing, with no restart. A line that can't be used is
+  skipped and printed to stderr; `rune_vim::read_shared()` gives an app the mappings and the
+  problems to show.
+- Keys that begin a mapping act at once and are taken back if the mapping completes, so `j` has no
+  lag with `imap jk <Esc>`. The rest of a mapping must follow within a second (Vim's `timeoutlen`).
+- `$XDG_CONFIG_HOME` is respected, and `RUNE_VIM_VIMRC` names another file (`/dev/null` for none).
+- Only mappings are read: no `set`, `let`, `<leader>`, `<expr>` or `:` commands.
+
+An app gets this for free. `VimField::with_keymap` gives a field its own mappings instead. Feed
+keys from outside with `VimField::feed`, which applies them too. The engine alone reads no file:
+`vim.set_keymap(Keymap::parse(source).0)`.
+
 ## What is supported
 
 | Area | Keys |
@@ -82,6 +117,9 @@ Neovim's answers are cached in `tests/golden.txt`, so the test still runs on a m
 ```sh
 UPDATE_GOLDEN=1 cargo test -p rune-vim --no-default-features --test differential
 ```
+
+`tests/mappings.rs` checks user mappings against written answers, and against Neovim when it is
+installed.
 
 `tests/fuzz.rs` feeds random command sequences to both and reports differences. It is ignored
 by default; run it with `cargo test -p rune-vim --no-default-features --test fuzz -- --ignored`
