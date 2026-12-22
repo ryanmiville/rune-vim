@@ -33,6 +33,9 @@ pub struct VimField {
     edit: TextEdit,
     look: Look,
     decor: Option<Decor>,
+    /// The selection as the field took it: Rune moves an end off a concealed range, so it can
+    /// differ from the engine's.
+    placed: (usize, usize),
     /// Counts changes to the field's text, for [`Decor::made_for`].
     rev: u64,
     pub(crate) viewport: Option<Viewport>,
@@ -92,6 +95,7 @@ impl VimField {
             edit: TextEdit::new(text),
             look: Look::default(),
             decor: None,
+            placed: (0, 0),
             rev: 0,
             viewport: None,
             answering: None,
@@ -215,8 +219,7 @@ impl VimField {
             self.push_to_edit();
             return;
         }
-        let shown = self.shown_selection();
-        if (self.edit.anchor, self.edit.focus) != shown {
+        if (self.edit.anchor, self.edit.focus) != self.placed {
             // A click moved the caret.
             self.vim.set_cursor(self.edit.focus.min(self.edit.anchor));
             self.push_to_edit();
@@ -283,6 +286,7 @@ impl VimField {
                 self.edit.set_selection(anchor, focus);
             }
         }
+        self.placed = (self.edit.anchor, self.edit.focus);
     }
 
     /// Types keys into the field, through the user's mappings, and shows the result. Returns
