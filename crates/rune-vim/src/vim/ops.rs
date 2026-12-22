@@ -187,11 +187,14 @@ impl Vim {
         }
         match op {
             Operator::Yank => {
-                let text = if linewise {
-                    self.text[lines].to_owned()
-                } else {
-                    self.text[range.clone()].to_owned()
-                };
+                let taken = if linewise { lines } else { range.clone() };
+                let text = self.text[taken.clone()].to_owned();
+                self.yanks += 1;
+                self.yanked = Some(Yank {
+                    id: self.yanks,
+                    range: taken,
+                    linewise,
+                });
                 self.write_register(reg, text, linewise, true);
                 self.cursor = if linewise && visual {
                     line_range(&self.text, la)
