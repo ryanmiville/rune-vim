@@ -62,19 +62,22 @@ fn split(marked: &str) -> (String, usize) {
 /// Vim's `map` lines as the TOML that says the same.
 fn toml(maps: &str) -> String {
     let mut out = String::new();
-    for line in maps.lines() {
-        let mut words = line.splitn(3, ' ');
-        let command = words.next().unwrap().replace("nore", "");
-        let modes = match command.as_str() {
-            "map" => "",
-            "nmap" => "modes = \"normal\"\n",
-            "xmap" => "modes = [\"visual\"]\n",
-            "omap" => "modes = [\"operator\"]\n",
-            "imap" => "modes = [\"insert\"]\n",
-            other => panic!("{other}"),
-        };
-        let (from, to) = (words.next().unwrap(), words.next().unwrap());
-        out += &format!("[[keys]]\n{modes}'{from}' = '{to}'\n");
+    for (command, table) in [
+        // Modes first: the order in the file doesn't matter.
+        ("nmap", "keys.normal"),
+        ("xmap", "keys.visual"),
+        ("omap", "keys.operator"),
+        ("imap", "keys.insert"),
+        ("map", "keys"),
+    ] {
+        let lines = maps.lines().filter_map(|l| {
+            let (c, rest) = l.split_once(' ').unwrap();
+            (c.replace("nore", "") == command).then(|| rest.split_once(' ').unwrap())
+        });
+        let lines: String = lines.map(|(from, to)| format!("'{from}' = '{to}'\n")).collect();
+        if !lines.is_empty() {
+            out += &format!("[{table}]\n{lines}");
+        }
     }
     out
 }
@@ -136,7 +139,9 @@ fn mappings() {
 fn config_file() {
     let source = r#"# comment
 theme = "dark"
-[[keys]]
+[keys.visual]
+gl = "g_"
+[keys]
 gl = "$"
 "<" = '<<'
 g.x = "x"
@@ -144,54 +149,55 @@ g.x = "x"
 Q = ":w<CR>"
 gq = 3
 gz = ""
-
-[[keys]]
-modes = ["normal", "visual"]
-"<C-e>" = '"_dd'
-gl = "0"
-[[keys]]
-modes = ["normal", "vusual"]
+[keys.select]
 x = "y"
-[[keys]]
-modes = "insert"
+[keys.normal]
+"<C-e>" = '"_dd'
+[keys.insert]
 jk = "<Esc>"
 jj = <Esc>
 kj = "<Esc>"
 "#;
+    let shown = |map: &Keymap| {
+        let mut shown: Vec<_> = map
+            .mappings()
+            .iter()
+            .map(|m| format!("{}: {} {}", m.modes, rune_vim::notation(&m.from), rune_vim::notation(&m.to)))
+            .collect();
+        shown.sort();
+        shown
+    };
     let (map, problems) = Keymap::parse(source);
-    let mut shown: Vec<_> = map
-        .mappings()
-        .iter()
-        .map(|m| format!("{}: {} {}", m.modes, rune_vim::notation(&m.from), rune_vim::notation(&m.to)))
-        .collect();
-    shown.sort();
     let text: Vec<_> = problems.iter().map(ToString::to_string).collect();
     assert_eq!(
-        shown,
+        shown(&map),
         [
             "Insert: jk <Esc>",
             "Insert: kj <Esc>",
+            "Normal, Operator-pending: gl $",
             "Normal, Visual, Operator-pending: <lt> <lt><lt>",
-            "Normal, Visual: <C-e> \"_dd",
-            "Normal, Visual: gl 0",
-            "Operator-pending: gl $",
+            "Normal: <C-e> \"_dd",
+            "Visual: gl g_",
         ],
         "{text:#?}"
     );
     let lines: Vec<_> = problems.iter().map(|p| p.line).collect();
-    assert_eq!(lines, [2, 6, 7, 8, 9, 10, 17, 22], "{text:#?}");
+    assert_eq!(lines, [2, 8, 9, 10, 11, 12, 13, 19], "{text:#?}");
     println!("{text:#?}");
-    // A broken header doesn't put its keys in the block above, nor do broken modes.
-    for broken in ["[[keys]", "[[keys]]\nmodes = [normal]", "[[keys]]\nmodes = [\"normal\""] {
+    // Keys under a broken or repeated header don't land in the table above.
+    for broken in ["[keys", "[keys.normal", "[keys.insert]", "[[keys]]"] {
         let (map, problems) = Keymap::parse(&format!(
-            "[[keys]]\nmodes = \"insert\"\njk = \"<Esc>\"\n{broken}\ngl = \"$\"\n[[keys]]\ngh = \"^\"\n"
+            "[keys.insert]\njk = \"<Esc>\"\n{broken}\ngl = \"$\"\n[keys.normal]\ngh = \"^\"\n"
         ));
-        let from: Vec<_> = map.mappings().iter().map(|m| rune_vim::notation(&m.from)).collect();
-        assert!(!problems.is_empty() && !from.contains(&"gl".to_owned()), "{broken}: {from:?} {problems:?}");
-        println!("{broken:?}: {from:?} {problems:?}");
+        println!("{broken:?}: {:?} {problems:?}", shown(&map));
+        assert_eq!(shown(&map), ["Insert: jk <Esc>", "Normal: gh ^"], "{broken}");
+        assert_eq!(problems.iter().map(|p| p.line).collect::<Vec<_>>(), [3], "{broken}");
     }
-    for shape in ["[keys]\ngl = \"$\"", "keys = [3]"] {
-        assert_eq!(Keymap::parse(shape).1.len(), 1, "{shape}");
+    // The first format, and mappings under no header.
+    for shape in ["[[keys]]\nmodes = [\"insert\"]\njk = \"<Esc>\"", "gl = \"$\""] {
+        let (map, problems) = Keymap::parse(shape);
+        println!("{problems:?}");
+        assert_eq!((map.mappings().len(), problems.len()), (0, 1), "{shape}");
     }
 }
 
