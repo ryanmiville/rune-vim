@@ -56,38 +56,35 @@ Mappings go in one file, `~/.config/rune-vim/config.toml`, and work in every app
 `VimField`:
 
 ```toml
-# Ends of the line: in Normal and Visual mode, and after an operator (dgl)
-[[keys]]
+# Motions: in Normal and Visual mode, and after an operator (dgl)
+[keys]
 gl = "$"
 gh = "^"
 
 # Leave Insert mode
-[[keys]]
-modes = ["insert"]
+[keys.insert]
 jk = "<Esc>"
 
-# Delete without yanking
-[[keys]]
-modes = ["normal", "visual"]
-"<Space>d" = '"_d'
+# Only in Visual mode, where it wins over [keys]
+[keys.visual]
+gl = "g_"
 ```
 
-Each `[[keys]]` block is for the `modes` it lists, in any combination, as a block of Zed's keymap is
-for its context:
+| Table | Where its keys work |
+|---|---|
+| `[keys]` | Normal, Visual and after an operator: everywhere but Insert |
+| `[keys.normal]` | Normal mode |
+| `[keys.visual]` | Visual and Visual Line |
+| `[keys.operator]` | after an operator, where its motion goes (`d` then `gl`) |
+| `[keys.insert]` | Insert and Replace |
 
-| Mode | When | Zed's context |
-|---|---|---|
-| `normal` | Normal mode | `vim_mode == normal` |
-| `visual` | Visual and Visual Line | `vim_mode == visual` |
-| `operator` | after an operator, where its motion goes (`d` then `gl`) | `vim_mode == operator` |
-| `insert` | Insert and Replace | `vim_mode == insert` |
-| no `modes` line | `normal`, `visual` and `operator`: right for motions | `VimControl` |
+A mode's own table wins over `[keys]`, in whatever order they're written.
 
 - Keys are written as in Vim (`<Esc>`, `<CR>`, `<Space>`, `<C-d>`). TOML wants quotes around a key
   that has more than letters, digits, `-` and `_`. Single quotes take everything as it is, which suits
   `'"_dd'`.
 - The right side always means the built-in keys, never another mapping (Vim's `noremap`), so keys
-  can swap. `"<Nop>"` turns a key off. A later block wins over an earlier one.
+  can swap. `"<Nop>"` turns a key off.
 - Edits apply within half a second of typing, with no restart. A line that can't be used is
   skipped and printed to stderr; `rune_vim::read_shared()` gives an app the mappings and the
   problems to show.

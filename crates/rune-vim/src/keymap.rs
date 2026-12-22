@@ -4,7 +4,7 @@
 use std::fmt;
 
 use toml::Spanned;
-use toml::de::{DeTable, DeValue};
+use toml::de::{DeString, DeTable, DeValue};
 
 use crate::keys::{Key, notation};
 
@@ -99,22 +99,20 @@ pub struct Keymap {
 }
 
 impl Keymap {
-    /// Reads `[[keys]]` blocks of TOML: each has the `modes` it is for, and what each key does
-    /// there. The shape is that of Zed's keymap (a list of contexts with their bindings).
-    /// Without `modes`, a block is for [`MapModes::CONTROL`]. A later block wins over an earlier
-    /// one. Lines that can't be used are skipped and reported; the others still work.
+    /// Reads TOML: `[keys]` holds mappings for [`MapModes::CONTROL`], and `[keys.normal]`,
+    /// `[keys.visual]`, `[keys.operator]` and `[keys.insert]` those for one mode, which win over
+    /// `[keys]` there. A table per mode is Helix's layout; the shared one saves writing a motion
+    /// three times. Lines that can't be used are skipped and reported; the others still work.
     ///
     /// ```
     /// use rune_vim::{Key, Keymap, Vim};
     ///
     /// let (keymap, problems) = Keymap::parse(
     ///     r#"
-    ///     [[keys]]
-    ///     modes = ["normal", "visual", "operator"]
+    ///     [keys]
     ///     gl = "$"
     ///
-    ///     [[keys]]
-    ///     modes = ["insert"]
+    ///     [keys.insert]
     ///     jk = "<Esc>"
     ///     "#,
     /// );
@@ -138,7 +136,7 @@ impl Keymap {
             .collect();
         problems.dedup_by_key(|p| p.line);
         // The parser guesses at what a broken line meant; it's skipped instead. So is all under a
-        // broken `[[keys]]` line, which would join the block before it, in the wrong modes.
+        // broken `[keys.…]` line, which would join the table before it, in the wrong mode.
         let broken: Vec<usize> = problems.iter().map(|p| p.line).collect();
         let lines: Vec<&str> = source.lines().collect();
         let usable = |at: usize| {
@@ -154,19 +152,17 @@ impl Keymap {
         };
         for (name, value) in file.get_ref() {
             match value.get_ref() {
-                DeValue::Array(blocks) if name.get_ref() == "keys" => {
-                    for block in blocks.iter() {
-                        match block.get_ref() {
-                            DeValue::Table(t) => map.add_block(t, &usable, &mut problem),
-                            _ => problem(block.span().start, BLOCK_SHAPE.into()),
-                        }
-                    }
-                }
-                _ if name.get_ref() == "keys" => problem(name.span().start, BLOCK_SHAPE.into()),
                 _ if !usable(name.span().start) => {}
+                DeValue::Table(keys) if name.get_ref() == "keys" => {
+                    map.add_keys(keys, &usable, &mut problem);
+                }
+                _ if name.get_ref() == "keys" => problem(
+                    name.span().start,
+                    "write [keys] once, in single brackets, with mappings under it".into(),
+                ),
                 _ => problem(
                     name.span().start,
-                    format!("“{}” isn't a setting: key mappings go under [[keys]]", name.get_ref()),
+                    format!("“{}” isn't a setting: key mappings go under [keys]", name.get_ref()),
                 ),
             }
         }
@@ -174,29 +170,45 @@ impl Keymap {
         (map, problems)
     }
 
-    fn add_block(
+    fn add_keys(
         &mut self,
-        block: &DeTable,
+        keys: &DeTable,
         usable: &impl Fn(usize) -> bool,
         problem: &mut impl FnMut(usize, String),
     ) {
-        let modes = match block.iter().find(|(k, _)| k.get_ref() == MODES) {
-            None => MapModes::CONTROL,
-            Some((k, _)) if !usable(k.span().start) => return,
-            Some((_, value)) => match parse_modes(value) {
-                Ok(modes) => modes,
-                // Guessing the modes could put a mapping where it does harm.
-                Err((at, message)) => return problem(at, message),
-            },
-        };
-        for (from, to) in block.iter().filter(|(k, _)| k.get_ref() != MODES) {
+        let (modes, shared): (Vec<_>, Vec<_>) =
+            keys.iter().partition(|(_, v)| matches!(v.get_ref(), DeValue::Table(_)));
+        let mut add = |modes: MapModes, from: &Spanned<DeString>, to: &Spanned<DeValue>| {
             if !usable(from.span().start) {
-                continue;
+                return;
             }
             match parse_mapping(modes, from.get_ref(), to.get_ref()) {
                 Ok(m) => self.add(m),
                 Err(message) => problem(from.span().start, message),
             }
+        };
+        // The shared ones first, so that a mode's own replace them wherever they're written.
+        for (from, to) in shared {
+            add(MapModes::CONTROL, from, to);
+        }
+        let mut unknown = Vec::new();
+        for (name, table) in modes {
+            match (mode_named(name.get_ref()), table.get_ref()) {
+                (Some(mode), DeValue::Table(table)) => {
+                    for (from, to) in table {
+                        add(mode, from, to);
+                    }
+                }
+                _ => unknown.push(name),
+            }
+        }
+        for name in unknown.into_iter().filter(|n| usable(n.span().start)) {
+            // `g.x = "…"` is a table in TOML too.
+            let message = format!(
+                "“{name}” isn't a mode (normal, visual, operator, insert); to map keys like {name}.x, put them in quotes",
+                name = name.get_ref()
+            );
+            problem(name.span().start, message);
         }
     }
 
@@ -231,35 +243,15 @@ impl Keymap {
     }
 }
 
-/// The one name in a `[[keys]]` block that isn't a key.
-const MODES: &str = "modes";
-const BLOCK_SHAPE: &str = "write each group of mappings under its own [[keys]] line";
-
-/// `modes = ["normal", "visual"]`, or one mode as a plain string. An error comes with where it is.
-fn parse_modes(value: &Spanned<DeValue>) -> Result<MapModes, (usize, String)> {
-    let one = std::slice::from_ref(value);
-    let names = match value.get_ref() {
-        DeValue::Array(names) => &names[..],
-        _ => one,
-    };
-    let mut modes = MapModes::default();
-    for name in names {
-        match name.get_ref().as_str() {
-            Some("normal") => modes.normal = true,
-            Some("visual") => modes.visual = true,
-            Some("operator") => modes.operator = true,
-            Some("insert") => modes.insert = true,
-            other => {
-                let what = other.map_or("that".to_owned(), |o| format!("“{o}”"));
-                let message = format!("{what} isn't a mode: use normal, visual, operator or insert");
-                return Err((name.span().start, message));
-            }
-        }
-    }
-    if modes == MapModes::default() {
-        return Err((value.span().start, "no modes: leave the line out for the usual ones".into()));
-    }
-    Ok(modes)
+fn mode_named(name: &str) -> Option<MapModes> {
+    let none = MapModes::default();
+    Some(match name {
+        "normal" => MapModes { normal: true, ..none },
+        "visual" => MapModes { visual: true, ..none },
+        "operator" => MapModes { operator: true, ..none },
+        "insert" => MapModes { insert: true, ..none },
+        _ => return None,
+    })
 }
 
 fn parse_mapping(modes: MapModes, from: &str, to: &DeValue) -> Result<Mapping, String> {
