@@ -166,6 +166,13 @@ impl VimField {
         self.vim.mode()
     }
 
+    /// Applies edits made outside the keyboard ([`Vim::apply_outside`]): the cursor stays with
+    /// its text, and the change is its own undo step.
+    pub fn apply_outside(&mut self, edits: &[(std::ops::Range<usize>, String)]) {
+        self.vim.apply_outside(edits);
+        self.push_to_edit();
+    }
+
     /// Replaces the text from the app.
     pub fn set_text(&mut self, text: impl Into<String>) {
         self.vim.set_text(text);

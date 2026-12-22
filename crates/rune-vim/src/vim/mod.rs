@@ -9,6 +9,7 @@ mod insert;
 mod marks;
 mod mapping;
 mod normal;
+mod outside;
 mod ops;
 mod registers;
 mod scroll;
