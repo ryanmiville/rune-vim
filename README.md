@@ -25,6 +25,7 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
 ```
 
 `VimField::vim()` exposes the engine for a status line (`mode()`, `pending()`, `line_col()`).
+`Vim::yanked()` is the range the last yank took, for flashing it (as `ryanmiville/rymi-notes` does).
 `Look` sets the block cursor's colour and the Visual selection colour.
 `VimField::with_decorate` gives the field display transforms that follow the text and the cursor:
 concealed ranges, replacement text, inline marks and line blocks on Rune's `TextEdit`. It reruns

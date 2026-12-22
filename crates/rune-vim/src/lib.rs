@@ -39,3 +39,4 @@ pub use vim::Mode;
 pub use vim::Options;
 pub use vim::Register;
 pub use vim::Vim;
+pub use vim::Yank;

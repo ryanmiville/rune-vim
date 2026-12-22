@@ -322,6 +322,7 @@ impl Vim {
             (step.before.text.clone(), step.after.clone())
         };
         self.marks.retext(&self.text, &to);
+        self.yanked = None;
         self.text = to;
         // The first changed line, and how many lines of the restored text changed.
         let a: Vec<&str> = from.split('\n').collect();

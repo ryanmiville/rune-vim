@@ -78,6 +78,16 @@ pub struct Register {
     pub linewise: bool,
 }
 
+/// What the last yank took ([`Vim::yanked`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Yank {
+    /// Differs for every yank, so a view can tell a new one from the one it has shown.
+    pub id: u64,
+    /// The bytes yanked: whole lines, without the last line break, when `linewise`.
+    pub range: Range<usize>,
+    pub linewise: bool,
+}
+
 /// Where the system clipboard registers (`"+` and `"*`) read and write.
 pub trait Clipboard {
     fn get(&mut self) -> Option<String>;
@@ -163,6 +173,8 @@ pub struct Vim {
     last_visual: Option<(usize, usize, Mode)>,
     last_search: Option<Search>,
     marks: marks::Marks,
+    yanked: Option<Yank>,
+    yanks: u64,
     /// Whether a view answers [`Vim::view_request`]; without one, commands never wait.
     has_view: bool,
     waiting: Option<scroll::Waiting>,
@@ -199,6 +211,8 @@ impl Vim {
             last_visual: None,
             last_search: None,
             marks: marks::Marks::default(),
+            yanked: None,
+            yanks: 0,
             has_view: false,
             waiting: None,
             view_row: None,
@@ -270,6 +284,24 @@ impl Vim {
         self.registers.get(&name)
     }
 
+    /// What the last yank took, until the text changes: for a view to flash, as Neovim's
+    /// highlight-on-yank does.
+    ///
+    /// ```
+    /// use rune_vim::{Key, Vim};
+    ///
+    /// let mut vim = Vim::new("one two\nthree");
+    /// vim.feed_all(&Key::parse("wyiw"));
+    /// assert_eq!(vim.yanked().map(|y| y.range.clone()), Some(4..7));
+    /// vim.feed_all(&Key::parse("yy"));
+    /// assert!(vim.yanked().is_some_and(|y| y.linewise && y.range == (0..7)));
+    /// vim.feed_all(&Key::parse("x"));
+    /// assert_eq!(vim.yanked(), None);
+    /// ```
+    pub fn yanked(&self) -> Option<&Yank> {
+        self.yanked.as_ref()
+    }
+
     /// Replaces the whole buffer from outside (the app set new text): the cursor is kept in
     /// range, Visual and Insert mode end, and the undo history is kept.
     pub fn set_text(&mut self, text: impl Into<String>) {
@@ -277,6 +309,7 @@ impl Vim {
         if text == self.text {
             return;
         }
+        self.yanked = None;
         self.marks.retext(&self.text, &text);
         // A row the view is finding would be in the old text.
         self.waiting = None;
@@ -436,6 +469,7 @@ impl Vim {
             let line = line_of(&self.text, range.start);
             c.top = Some(c.top.map_or(line, |t| t.min(line)));
         }
+        self.yanked = None;
         self.marks.shift(&range, with.len());
         self.text.replace_range(range, with);
     }
