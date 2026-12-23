@@ -25,12 +25,12 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
 ```
 
 `VimField::vim()` exposes the engine for a status line (`mode()`, `pending()`, `line_col()`).
-`Vim::yanked()` is the range the last yank took, for flashing it (as `ryanmiville/rymi-notes` does).
+`Vim::yanked()` is the range the last yank took, for flashing it (as the first Platelet, `ryanmiville/rymi-notes` at `0bb9126`, does).
 `Look` sets the block cursor's colour and the Visual selection colour.
 `VimField::with_decorate` gives the field display transforms that follow the text and the cursor:
 concealed ranges, replacement text, inline marks and line blocks on Rune's `TextEdit`. It reruns
 when the text changes or the cursor changes line, which is enough for a live Markdown preview
-whose cursor line shows its source (as `ryanmiville/rymi-notes` does).
+whose cursor line shows its source (as the first Platelet, `ryanmiville/rymi-notes` at `0bb9126`, does).
 
 `VimField::with_viewport` names the scroll viewport the field sits in, which `<C-d>`, `zz` and
 the other scrolling keys scroll. They go by where Rune drew each row, so headings, wrapped lines
