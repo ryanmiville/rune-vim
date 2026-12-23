@@ -1,6 +1,6 @@
 ---
 name: rune-vim-config
-description: Use when the user wants to add, change, remove, list or debug Vim key mappings for rymi or any other rune-vim app, or mentions ~/.config/rune-vim/config.toml.
+description: Use when the user wants to add, change, remove, list or debug Vim key mappings for Platelet or any other rune-vim app, or mentions ~/.config/rune-vim/config.toml.
 ---
 
 # rune-vim config
@@ -9,7 +9,7 @@ Every app built on rune-vim reads its Vim key mappings from one TOML file on the
 
 `~/.config/rune-vim/config.toml` (macOS too)
 
-`$XDG_CONFIG_HOME` moves it, and `$RUNE_VIM_CONFIG` names a different file. If `rymi` is installed, `rymi keymap` prints the path in use.
+`$XDG_CONFIG_HOME` moves it, and `$RUNE_VIM_CONFIG` names a different file. If `platelet` is installed, `platelet keymap` prints the path in use.
 
 ## Format
 
@@ -39,7 +39,7 @@ jk = "<Esc>"
 2. Pick the table. Motions go in `[keys]`. Use a mode's table only when the key should work, or differ, in that mode alone.
 3. Edit in place. Keep the user's other mappings and comments. Write each table header once, and add to an existing table rather than repeating it.
 4. If the key is already mapped, or is a built-in command the user would lose, tell them.
-5. Run `rymi keymap` if it's available. It lists the active mappings and any line that was skipped, with the reason. Fix the skipped lines you wrote.
+5. Run `platelet keymap` if it's available. It lists the active mappings and any line that was skipped, with the reason. Fix the skipped lines you wrote.
 
 Running apps pick up the edit without a restart.
 
